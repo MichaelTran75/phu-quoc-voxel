@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Phú Quốc — Địa mạo Voxel 3D</title>
+  <!--  Không nạp webfont @tabler nữa: 488 KB + 2 request để dùng 20 hình.
+        Toàn bộ icon là <symbol> SVG nội tuyến ở đầu <body>, 0 request. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.171.0/webgpu",
+      "three/webgpu": "https://esm.sh/three@0.171.0/webgpu",
+      "three/tsl": "https://esm.sh/three@0.171.0/tsl"
+    }
+  }
+  </script>
+  <style>
+@@CSS@@
+  </style>
+</head>
+<body>
+    <svg id="isprite" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+        <symbol id="i-aerial-lift" viewBox="0 0 24 24">
+            <path
+                d="M4 5l16 -2m-8 1v10m-5.106 -6h10.306c2.45 3 2.45 9 -.2 12h-10.106c-2.544 -3 -2.544 -9 0 -12zm-1.894 6h14" />
+        </symbol>
+        <symbol id="i-anchor" viewBox="0 0 24 24">
+            <path d="M12 9v12m-8 -8a8 8 0 0 0 16 0m1 0h-2m-14 0h-2" />
+            <path d="M12 6m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+        </symbol>
+        <symbol id="i-box" viewBox="0 0 24 24">
+            <path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5" />
+            <path d="M12 12l8 -4.5" />
+            <path d="M12 12l0 9" />
+            <path d="M12 12l-8 -4.5" />
+        </symbol>
+        <symbol id="i-building-community" viewBox="0 0 24 24">
+            <path d="M8 9l5 5v7h-5v-4m0 4h-5v-7l5 -5m1 1v-6a1 1 0 0 1 1 -1h10a1 1 0 0 1 1 1v17h-8" />
+            <path d="M13 7l0 .01" />
+            <path d="M17 7l0 .01" />
+            <path d="M17 11l0 .01" />
+            <path d="M17 15l0 .01" />
+        </symbol>
+        <symbol id="i-building-factory-2" viewBox="0 0 24 24">
+            <path d="M3 21h18" />
+            <path d="M5 21v-12l5 4v-4l5 4h4" />
+            <path d="M19 21v-8l-1.436 -9.574a.5 .5 0 0 0 -.495 -.426h-1.145a.5 .5 0 0 0 -.494 .418l-1.43 8.582" />
+            <path d="M9 17h1" />
+            <path d="M14 17h1" />
+        </symbol>
+        <symbol id="i-chevron-down" viewBox="0 0 24 24">
+            <path d="M6 9l6 6l6 -6" />
+        </symbol>
+        <symbol id="i-droplet" viewBox="0 0 24 24">
+            <path
+                d="M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546z" />
+        </symbol>
+        <symbol id="i-focus-centered" viewBox="0 0 24 24">
+            <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M4 8v-2a2 2 0 0 1 2 -2h2" />
+            <path d="M4 16v2a2 2 0 0 0 2 2h2" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v2" />
+            <path d="M16 20h2a2 2 0 0 0 2 -2v-2" />
+        </symbol>
+        <symbol id="i-grid-dots" viewBox="0 0 24 24">
+            <path d="M5 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M19 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M5 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M19 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M5 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path d="M19 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+        </symbol>
+        <symbol id="i-mountain" viewBox="0 0 24 24">
+            <path d="M3 20h18l-6.921 -14.612a2.3 2.3 0 0 0 -4.158 0l-6.921 14.612z" />
+            <path d="M7.5 11l2 2.5l2.5 -2.5l2 3l2.5 -2" />
+        </symbol>
+        <symbol id="i-map-pin" viewBox="0 0 24 24">
+            <path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+            <path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z" />
+        </symbol>
+        <symbol id="i-plane-departure" viewBox="0 0 24 24">
+            <path
+                d="M14.639 10.258l4.83 -1.294a2 2 0 1 1 1.035 3.863l-14.489 3.883l-4.45 -5.02l2.897 -.776l2.45 1.414l2.897 -.776l-3.743 -6.244l2.898 -.777l5.675 5.727z" />
+            <path d="M3 21h18" />
+        </symbol>
+        <symbol id="i-recycle" viewBox="0 0 24 24">
+            <path d="M12 17l-2 2l2 2" />
+            <path d="M10 19h9a2 2 0 0 0 1.75 -2.75l-.55 -1" />
+            <path d="M8.536 11l-.732 -2.732l-2.732 .732" />
+            <path d="M7.804 8.268l-4.5 7.794a2 2 0 0 0 1.506 2.89l1.141 .024" />
+            <path d="M15.464 11l2.732 .732l.732 -2.732" />
+            <path d="M18.196 11.732l-4.5 -7.794a2 2 0 0 0 -3.256 -.14l-.591 .976" />
+        </symbol>
+        <symbol id="i-ripple" viewBox="0 0 24 24">
+            <path d="M3 7c3 -2 6 -2 9 0s6 2 9 0" />
+            <path d="M3 17c3 -2 6 -2 9 0s6 2 9 0" />
+            <path d="M3 12c3 -2 6 -2 9 0s6 2 9 0" />
+        </symbol>
+        <symbol id="i-road" viewBox="0 0 24 24">
+            <path d="M4 19l4 -14" />
+            <path d="M16 5l4 14" />
+            <path d="M12 8v-2" />
+            <path d="M12 13v-2" />
+            <path d="M12 18v-2" />
+        </symbol>
+        <symbol id="i-rotate-360" viewBox="0 0 24 24">
+            <path d="M12 16h4v4" />
+            <path
+                d="M19.458 11.042c.86 -2.366 .722 -4.58 -.6 -5.9c-2.272 -2.274 -7.185 -1.045 -10.973 2.743c-3.788 3.788 -5.017 8.701 -2.744 10.974c2.227 2.226 6.987 1.093 10.74 -2.515" />
+        </symbol>
+        <symbol id="i-stack-2" viewBox="0 0 24 24">
+            <path d="M12 4l-8 4l8 4l8 -4l-8 -4" />
+            <path d="M4 12l8 4l8 -4" />
+            <path d="M4 16l8 4l8 -4" />
+        </symbol>
+        <symbol id="i-tag" viewBox="0 0 24 24">
+            <path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+            <path
+                d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z" />
+        </symbol>
+        <symbol id="i-topology-ring-2" viewBox="0 0 24 24">
+            <path d="M14 6a2 2 0 1 0 -4 0a2 2 0 0 0 4 0z" />
+            <path d="M7 18a2 2 0 1 0 -4 0a2 2 0 0 0 4 0z" />
+            <path d="M21 18a2 2 0 1 0 -4 0a2 2 0 0 0 4 0z" />
+            <path d="M7 18h10" />
+            <path d="M18 16l-5 -8" />
+            <path d="M11 8l-5 8" />
+        </symbol>
+        <!--  Bổ sung: bản cũ gọi #i-refresh-cw (nút Xoay) và #i-send (nút Giao thông)
+              nhưng sprite không có hai symbol đó — hai nút hiện ra không có hình. -->
+        <symbol id="i-rotate-left" viewBox="0 0 24 24">
+            <path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5" />
+        </symbol>
+        <symbol id="i-rotate-right" viewBox="0 0 24 24">
+            <path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5" />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24">
+            <path d="M7 4v16l13 -8z" />
+        </symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24">
+            <path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
+            <path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
+        </symbol>
+        <!--  Bổ sung cho thanh công cụ bản đồ và các nút mới. -->
+        <symbol id="i-plus" viewBox="0 0 24 24">
+            <path d="M12 5l0 14" />
+            <path d="M5 12l14 0" />
+        </symbol>
+        <symbol id="i-minus" viewBox="0 0 24 24">
+            <path d="M5 12l14 0" />
+        </symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24">
+            <path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+            <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
+        </symbol>
+        <symbol id="i-activity" viewBox="0 0 24 24">
+            <path d="M3 12h4l3 8l4 -16l3 8h4" />
+        </symbol>
+    </svg>
+
+    <div id="wrap">
+        <div id="scene"></div>
+
+        <!-- ── Trái: nhận diện + chú giải địa mạo + điểm xem ───────────────── -->
+        <div class="hud hud-tl">
+            <div class="card brand">
+                <h1>Phú Quốc <span>· Địa mạo Voxel</span></h1>
+                <p id="brandSub">đang nạp dữ liệu cao độ…</p>
+            </div>
+
+            <div class="card flush" id="rail" style="overflow-y:auto">
+                <div class="grp" id="grpLegend">
+                    <button class="grp-h" type="button" aria-expanded="true">
+                        <svg class="ic"><use href="#i-mountain" /></svg>
+                        <span><span class="t-long">Phân loại </span>địa mạo</span>
+                        <span class="grp-n" id="nLegend">10</span>
+                        <svg class="ic chev"><use href="#i-chevron-down" /></svg>
+                    </button>
+                    <div class="grp-b">
+                        <div class="inner" id="legendItems"></div>
+                    </div>
+                </div>
+
+                <div class="grp collapsed" id="grpViews">
+                    <button class="grp-h" type="button" aria-expanded="false">
+                        <svg class="ic"><use href="#i-map-pin" /></svg>
+                        Điểm xem
+                        <span class="grp-n" id="nViews">8</span>
+                        <svg class="ic chev"><use href="#i-chevron-down" /></svg>
+                    </button>
+                    <div class="grp-b">
+                        <div class="inner" id="viewList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Phải: hiển thị + máy quay + chẩn đoán ───────────────────────── -->
+        <div class="hud hud-tr">
+            <div class="card flush">
+                <div class="grp" id="grpDisplay">
+                    <button class="grp-h" type="button" aria-expanded="true">
+                        <svg class="ic"><use href="#i-stack-2" /></svg>
+                        Hiển thị
+                        <svg class="ic chev"><use href="#i-chevron-down" /></svg>
+                    </button>
+                    <div class="grp-b">
+                        <div class="inner">
+                            <div class="btn-row">
+                                <button class="btn" id="btnSea" type="button" title="Mặt nước, đáy biển, lưới toạ độ"><svg class="ic"><use href="#i-ripple" /></svg> Mặt biển</button>
+                                <button class="btn" id="btnRelief" type="button" title="Tô bóng địa hình: nắng tây bắc, bóng đổ, góc khối"><svg class="ic"><use href="#i-sun" /></svg> Đổ bóng</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grp" id="grpCam">
+                    <button class="grp-h" type="button" aria-expanded="true">
+                        <svg class="ic"><use href="#i-rotate-360" /></svg>
+                        Máy quay
+                        <svg class="ic chev"><use href="#i-chevron-down" /></svg>
+                    </button>
+                    <div class="grp-b">
+                        <div class="inner">
+                            <div class="btn-row" style="margin-bottom:5px">
+                                <button class="btn sq" type="button" data-act="rotL" title="Xoay trái 45°" aria-label="Xoay trái 45 độ"><svg class="ic"><use href="#i-rotate-left" /></svg></button>
+                                <button class="btn" type="button" data-act="spin" id="btnSpin" title="Tự xoay"><svg class="ic"><use href="#i-play" /></svg> <span>Tự xoay</span></button>
+                                <button class="btn sq" type="button" data-act="rotR" title="Xoay phải 45°" aria-label="Xoay phải 45 độ"><svg class="ic"><use href="#i-rotate-right" /></svg></button>
+                            </div>
+                            <div class="btn-row">
+                                <button class="btn" type="button" data-act="tilt" data-tilt title="Nghiêng / nhìn thẳng xuống (T)"><svg class="ic"><use href="#i-mountain" /></svg> <span>Nghiêng 3D</span></button>
+                                <button class="btn" type="button" data-act="home" title="Về khung toàn đảo (H)"><svg class="ic"><use href="#i-focus-centered" /></svg> Về gốc</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grp collapsed" id="grpDiag">
+                    <button class="grp-h" type="button" aria-expanded="false">
+                        <svg class="ic"><use href="#i-activity" /></svg>
+                        Chẩn đoán
+                        <svg class="ic chev"><use href="#i-chevron-down" /></svg>
+                    </button>
+                    <div class="grp-b">
+                        <div class="inner"><div id="stats"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Đáy giữa: lớp thông tin + dòng đọc số liệu ─────────────────── -->
+        <div class="hud hud-bc">
+            <div id="layerBar"></div>
+            <div id="readout"></div>
+        </div>
+
+        <!-- ── Đáy trái: thước tỉ lệ ────────────────────────────────────────── -->
+        <div class="hud hud-bl">
+            <div id="scale" aria-hidden="true"><span></span><i></i></div>
+        </div>
+
+        <!-- ── Đáy phải: thẻ chi tiết + thanh công cụ bản đồ ──────────────── -->
+        <div class="hud hud-br">
+            <div class="card" id="detail"></div>
+            <div class="tools">
+                <button class="btn sq" type="button" data-act="zoomIn" title="Phóng to (+)" aria-label="Phóng to"><svg class="ic"><use href="#i-plus" /></svg></button>
+                <button class="btn sq" type="button" data-act="zoomOut" title="Thu nhỏ (−)" aria-label="Thu nhỏ"><svg class="ic"><use href="#i-minus" /></svg></button>
+                <button class="btn sq" type="button" data-act="north" title="Quay về hướng bắc (N)" aria-label="Quay về hướng bắc">
+                    <svg class="compass" id="compass" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 2.6l3.4 9.4h-6.8z" fill="#c0562c" />
+                        <path d="M12 21.4l3.4 -9.4h-6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                    </svg>
+                </button>
+                <button class="btn sq m-only" type="button" data-act="tilt" data-tilt title="Nghiêng / nhìn thẳng xuống (T)" aria-label="Nghiêng hoặc nhìn thẳng xuống"><svg class="ic"><use href="#i-mountain" /></svg></button>
+                <button class="btn sq m-only" type="button" data-act="home" title="Về khung toàn đảo (H)" aria-label="Về khung toàn đảo"><svg class="ic"><use href="#i-focus-centered" /></svg></button>
+            </div>
+        </div>
+
+        <div id="loading">
+            <span id="loadTxt">Đang giải mã dữ liệu cao độ…</span>
+            <div id="bar"><i></i></div>
+        </div>
+        <div id="err"></div>
+    </div>
+
+    <!--  DỮ LIỆU NHÚNG — khối văn bản TRƠ: trình duyệt không biên dịch, mã bên dưới
+          đọc một lần qua `takeBlock` rồi gỡ khỏi DOM. Xem ghi chú mục 1.          -->
+    <script type="application/octet-stream" id="dat-dem">@@DEM@@</script>
+    <script type="application/octet-stream" id="dat-landform">@@LANDFORM@@</script>
+    <script type="application/octet-stream" id="dat-bathy">@@BATHY@@</script>
+    <script type="application/json" id="dat-roads">@@ROADS@@</script>
+
+    <script>
+@@APP@@
+    </script>
+</body>
+</html>

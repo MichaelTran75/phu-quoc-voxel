@@ -1,0 +1,603 @@
+/* ═════════════════════ ^^! Free ════════════════════════════════════════════
+   PHÚ QUỐC · VOXEL 3D — HUD
+   Bản này chỉ còn CSS thực sự được dùng. Bản cũ mang theo ~700 dòng của một
+   trang MapLibre khác (leader-line, .terrain-pointer, .shield, .maplibregl-*,
+   .cat-*): không có phần tử nào trong file này dùng tới, trình duyệt vẫn phải
+   phân tích và giữ trong bộ nhớ style.
+   ═══════════════════════Imagine from A to B ═══════════════════════════════ */
+
+:root {
+    --bg: #E2D6C0;
+    --ink: #2b2820;
+    --ink-2: #403d33;
+    --mut: #6b6650;
+    --faint: #928c72;
+    --line: rgba(75, 74, 70, .22);
+    --line-2: rgba(75, 74, 70, .38);
+    --card: #E2D6C0;
+    --card-h: #d8cca8;
+    --acc: #6f8a55;
+    --acc-d: #5d7647;
+    --acc-t: #E2D6C0;
+    --warm: #b5702d;
+    --r: 9px;
+    --sh: none;
+    --gap: 8px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    background: #E2D6C0;
+    overscroll-behavior: none;
+}
+
+#wrap {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    color: var(--ink-2);
+    user-select: none;
+    background: #E2D6C0;
+}
+
+#scene { position: absolute; inset: 0; }
+#scene canvas { display: block; outline: none; }
+
+/*  Lớp nhãn CSS2D nằm trên canvas nhưng KHÔNG chặn chuột — chỉ thẻ nhãn
+    (.pin-card, .shield) mới bật lại pointer-events. */
+#scene > div { pointer-events: none !important; }
+
+/* ── Khung HUD ───────────────────────────────────────────────────────────── */
+.hud {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+}
+
+.hud-tl { top: 14px; left: 16px; width: 232px; max-height: calc(100% - 132px); }
+.hud-tr { top: 14px; right: 16px; width: 214px; align-items: stretch; }
+.hud-bc { bottom: 14px; left: 50%; transform: translateX(-50%); align-items: center; gap: 6px; }
+.hud-br { bottom: 14px; right: 16px; flex-direction: row; align-items: flex-end; }
+.hud-bl { bottom: 16px; left: 16px; }
+
+.card {
+    background: #E2D6C0;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    padding: 9px 11px;
+}
+
+.card.flush { padding: 6px; }
+
+/* ── Tiêu đề ─────────────────────────────────────────────────────────────── */
+.brand { padding: 8px 11px 9px; }
+
+.brand h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -.1px;
+}
+
+.brand h1 span {
+    font-weight: 500;
+    color: var(--mut);
+}
+
+.brand p {
+    margin: 3px 0 0;
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Nhóm gập/mở ──────────────────────────────────────────────────────────
+   Gập bằng height đo scrollHeight (không phải max-height áng chừng): đoán
+   thừa bao nhiêu thì lúc mở khựng đúng bấy nhiêu. */
+.grp + .grp { margin-top: 2px; }
+
+.grp-h {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .7px;
+    text-transform: uppercase;
+    color: var(--faint);
+    padding: 5px 6px;
+    border-radius: 7px;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    width: 100%;
+    text-align: left;
+}
+
+.grp-h:hover { background: rgba(120, 108, 76, .14); color: var(--mut); }
+.grp-h .chev { transition: transform .2s cubic-bezier(.3, .8, .3, 1); margin-left: auto; }
+.grp.collapsed .grp-h .chev { transform: rotate(-90deg); }
+
+.grp-n {
+    font-weight: 600;
+    font-size: 9.5px;
+    font-variant-numeric: tabular-nums;
+    background: rgba(120, 108, 76, .16);
+    border-radius: 8px;
+    padding: 1px 6px;
+}
+
+.grp-b {
+    overflow: hidden;
+    transition: height .22s cubic-bezier(.3, .8, .3, 1);
+}
+
+.grp.collapsed .grp-b { height: 0 !important; }
+.grp-b > .inner { padding: 2px 2px 6px; }
+
+/* ── Nút ─────────────────────────────────────────────────────────────────── */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-family: inherit;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--line-2);
+    background: #E2D6C0;
+    color: var(--ink-2);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .14s, color .14s, border-color .14s;
+}
+
+.btn:hover { background: #d8cbb3; }
+.btn:active { transform: translateY(.5px); }
+.btn.on { background: var(--acc); color: var(--acc-t); border-color: var(--acc-d); }
+.btn.on .ic { color: var(--acc-t); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.sq { padding: 0; width: 32px; height: 30px; }
+.btn.wide { width: 100%; }
+
+/*  Bàn phím: viền nhấn chỉ hiện khi đi bằng phím Tab, bấm chuột thì không. */
+.btn:focus-visible, .grp-h:focus-visible, .lm:focus-visible {
+    outline: 2px solid var(--acc-d);
+    outline-offset: 1px;
+}
+
+/*  Cho phép xuống dòng: trong khung Wix hẹp, hai nút "Nhìn xuống" + "Về gốc"
+    không đủ chỗ nằm ngang và sẽ tràn ra ngoài thẻ nếu bắt chúng cùng một hàng. */
+.btn-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.btn-row > .btn { flex: 1 1 auto; min-width: 76px; }
+.btn-row > .btn.sq { flex: 0 0 auto; min-width: 0; }
+
+.ic {
+    width: 1em;
+    height: 1em;
+    flex: none;
+    font-size: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--faint);
+}
+
+.btn .ic { color: inherit; opacity: .8; }
+
+/* ── Thanh công cụ bản đồ (đáy phải) ─────────────────────────────────────
+   Luôn hiện, kể cả khung hẹp nơi bảng bên phải bị giấu: phóng/thu, la bàn —
+   bấm la bàn để quay về hướng bắc. Hai nút cuối chỉ hiện ở khung hẹp, thay
+   cho nhóm "Máy quay" đã bị giấu đi. */
+.tools { display: flex; flex-direction: column; gap: 5px; }
+.tools .btn.sq { width: 32px; height: 32px; }
+.compass { width: 18px; height: 18px; display: block; color: var(--ink-2); }
+.m-only { display: none !important; }
+
+/* ── Điều khiển ──────────────────────────────────────────────────────────── */
+.fld { margin: 4px 2px 8px; }
+.fld:last-child { margin-bottom: 4px; }
+
+.fld > label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    color: var(--faint);
+    margin-bottom: 5px;
+}
+
+/* ── Chú giải địa mạo ────────────────────────────────────────────────────
+   Mỗi dòng là <button> thật: Tab tới được, Enter/Space bấm được. */
+.lm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--ink-2);
+    line-height: 1.25;
+}
+
+button.lm {
+    width: 100%;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+}
+
+.lm:hover { background: rgba(120, 108, 76, .14); }
+.lm.on { background: var(--acc); color: var(--acc-t); }
+.lm.on small, .lm.on .ic { color: #e7f0dc; }
+
+.lm i {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex: none;
+    border: 1px solid rgba(60, 55, 40, .28);
+}
+
+.lm b {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lm em {
+    margin-left: auto;
+    font-style: normal;
+    font-size: 10px;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+}
+
+.lm.on em { color: #e7f0dc; }
+.lm small { display: block; color: #8d876f; font-size: 10px; font-weight: 400; }
+
+/* ── Bảng chẩn đoán ──────────────────────────────────────────────────────
+   Số liệu kỹ thuật, không phải nội dung bản đồ: nằm trong nhóm gập sẵn ở bảng
+   phải, chỉ cập nhật khi đang mở. */
+#stats {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 1px 10px;
+    font-size: 10.5px;
+    color: var(--mut);
+    font-variant-numeric: tabular-nums;
+    padding: 2px 6px 0;
+}
+
+#stats b { color: var(--ink); font-weight: 600; text-align: right; white-space: nowrap; }
+#stats span { white-space: nowrap; }
+
+/* ── Thẻ thông tin điểm mốc ──────────────────────────────────────────────── */
+#detail { width: 268px; display: none; }
+#detail.on { display: block; }
+
+#detail .dt {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+#detail .dt button {
+    margin-left: auto;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--faint);
+    font-size: 15px;
+    line-height: 1;
+    padding: 0 2px;
+}
+
+#detail .ds { font-size: 11px; line-height: 1.5; color: var(--mut); margin-top: 5px; }
+#detail .dm { font-size: 10px; color: var(--faint); margin-top: 5px; font-variant-numeric: tabular-nums; }
+
+.src {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 8.5px;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+    font-weight: 700;
+    border-radius: 4px;
+    padding: 2px 5px;
+}
+
+.src.osm    { color: #2f6a39; background: rgba(58, 125, 68, .14); }
+.src.approx { color: #8f6115; background: rgba(176, 122, 37, .16); }
+.src.plan   { color: #6d4f88; background: rgba(138, 106, 168, .16); }
+
+/* ── Thanh lớp dưới đáy ──────────────────────────────────────────────────── */
+#layerBar {
+    display: flex;
+    gap: 5px;
+    max-width: min(96vw, 620px);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#layerBar::-webkit-scrollbar { display: none; }
+#layerBar .btn { flex: none; }
+
+/*  Dòng đọc số liệu: khi chưa rê chuột thì là lời chỉ dẫn, rê lên đảo thì
+    thành cao độ · dạng địa mạo · toạ độ của đúng cột khối dưới con trỏ. */
+#readout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 15px;
+    font-size: 10.5px;
+    color: var(--mut);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#readout b { color: var(--ink); font-weight: 600; }
+#readout i {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex: none;
+    border: 1px solid rgba(60, 55, 40, .3);
+}
+
+/* ── Thước tỉ lệ ─────────────────────────────────────────────────────────
+   Máy quay trực giao nên tỉ lệ ngang ĐỀU khắp khung hình — thước đúng ở mọi
+   chỗ, kể cả khi nghiêng (theo phương ngang của màn hình). */
+#scale {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    font: 600 9.5px/1 'Inter', system-ui, sans-serif;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 2px rgba(226, 214, 192, .85);
+}
+
+#scale i {
+    display: block;
+    width: 100px;
+    height: 6px;
+    border: 1.5px solid var(--ink-2);
+    border-top: 0;
+}
+
+/* ── Ghim CSS2D ──────────────────────────────────────────────────────────
+   Thẻ neo là hộp 0×0 đặt đúng toạ độ (CSS2DRenderer canh tâm phần tử vào
+   điểm neo); cả cụm dựng lên trên nhờ .pin-stack{bottom:0}. */
+.pin {
+    position: relative;
+    width: 0;
+    height: 0;
+    opacity: 0.95;
+    transition: opacity 0.2s ease;
+}
+
+.pin:hover, .pin:has(.sel) {
+    opacity: 1;
+}
+
+.pin-stack {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.pin-card {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink);
+    background: #E2D6C0;
+    border: 1px solid var(--line-2);
+    border-left: 3px solid var(--pc, var(--faint));
+    border-radius: 6px;
+    padding: 3px 9px 3px 7px;
+    box-shadow: 0 2px 8px rgba(50, 42, 26, .18);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.pin-card:hover { background: var(--card-h); }
+.pin-card.sel { background: var(--acc); color: var(--acc-t); border-color: var(--acc-d); }
+.pin-em { font-size: 12px; }
+.pin-stem { width: 1px; height: 15px; background: rgba(60, 52, 34, .5); }
+
+.pin-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--pc, #E2D6C0);
+    border: 1.5px solid rgba(226, 214, 192, .95);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    transform: translateY(-1px);
+}
+
+.pin.plan .pin-card { border-style: dashed; }
+
+/*  Nhãn bị nhãn ưu tiên hơn đè lên thì tạm giấu (thẻ ghim vẫn giữ chấm neo,
+    phóng gần ra là hiện lại). Dùng visibility chứ không dùng display —
+    CSS2DRenderer tự ghi đè display mỗi khung hình. */
+.pin.cull .pin-card, .pin.cull .pin-stem, .shield.cull { visibility: hidden; }
+
+/*  Vòng đánh dấu cột khối đang rê chuột. */
+.cursor-ring {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+    box-shadow: 0 0 0 2px rgba(226, 214, 192, .85), inset 0 0 0 1px rgba(226, 214, 192, .6);
+}
+
+/*  Số độ trên mép khung bản đồ. Không đặt position/left/top/transform —
+    CSS2DRenderer ghi đè cả ba mỗi khung hình. */
+.grat {
+    font: 600 9px/1 'Inter', system-ui, sans-serif;
+    letter-spacing: .2px;
+    color: #4a5a62;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px rgba(226, 214, 192, .75);
+    opacity: 0.92;
+    transition: opacity 0.2s ease;
+}
+
+.grat:hover {
+    opacity: 1;
+}
+
+/*  Biển số tuyến — thông tin nền: đọc được khi tìm, mờ đi khi không tìm.
+    KHÔNG đặt position/left/top/transform ở đây: CSS2DRenderer tự ghi đè cả ba
+    thuộc tính đó mỗi khung hình để canh tâm thẻ vào điểm neo. Đặt thêm chỉ làm
+    biển số trôi khỏi vị trí thật. */
+.shield {
+    font: 700 9.5px/1 'Inter', system-ui, sans-serif;
+    letter-spacing: .3px;
+    border-radius: 4px;
+    padding: 2px 5px;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(60, 40, 20, .16);
+    opacity: 0.95;
+    pointer-events: auto;
+    transition: opacity 0.2s ease;
+}
+
+.shield:hover {
+    opacity: 1;
+}
+
+.shield.p1 { color: #E2D6C0; background: #c0562c; border: 1px solid #97401d; }
+.shield.p2 { color: #7a3a1c; background: #E2D6C0; border: 1px solid rgba(196, 86, 47, .5); }
+
+/* ── Nạp & lỗi ───────────────────────────────────────────────────────────── */
+#loading {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
+    background: rgba(226, 214, 192, .78);
+    backdrop-filter: blur(2px);
+    font-size: 12px;
+    color: var(--mut);
+}
+
+#loading.on { display: flex; }
+
+#bar {
+    width: 190px;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(120, 108, 76, .22);
+    overflow: hidden;
+}
+
+#bar > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--acc);
+    transition: width .12s linear;
+}
+
+#err {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: none;
+    z-index: 30;
+    color: #4a2418;
+    background: rgba(253, 240, 232, .96);
+    border: 1px solid rgba(160, 90, 60, .4);
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    max-width: 62%;
+    text-align: center;
+}
+
+#err.on { display: block; }
+
+/* ── Khung nhỏ (iframe Wix) ──────────────────────────────────────────────
+   Component HTML của Wix cao 400–600 px và KHÔNG co theo nội dung. Đơn vị
+   phải theo KHUNG chứ không theo màn hình — trong iframe hai thứ đó khác nhau. */
+@media (max-height: 680px), (max-width: 860px) {
+    .hud-tl { top: 10px; left: 10px; width: 190px; max-height: calc(100% - 104px); }
+    .hud-tr { top: 10px; right: 10px; width: 176px; }
+    .hud-bc, .hud-br { bottom: 10px; }
+    .hud-br { right: 10px; }
+    .hud-bl { bottom: 12px; left: 10px; }
+    .brand h1 { font-size: 13px; }
+    .brand p { font-size: 9.5px; }
+    .btn { font-size: 10.5px; padding: 5px 8px; }
+    .lm { font-size: 11px; padding: 3px 5px; }
+    #readout { font-size: 9.5px; }
+    #detail { width: 216px; }
+    #stats { font-size: 9.5px; gap: 0 8px; }
+    .pin-card { font-size: 10px; padding: 2px 7px 2px 6px; }
+    .pin-em { font-size: 11px; }
+}
+
+/*  Khung hẹp: thanh lớp ở giữa đáy đã chiếm gần hết bề ngang, nên thước tỉ
+    lệ và thanh công cụ nhấc lên trên nó thay vì nằm chồng. */
+@media (max-width: 660px) {
+    .hud-bl, .hud-br { bottom: 64px; }
+}
+
+/*  Rất hẹp: bảng bên phải nuốt mất bề ngang thì giấu hẳn, giữ lại mô hình.
+    Thanh lớp dưới đáy vẫn còn nên không mất chức năng chính; hai nút máy quay
+    cốt yếu chuyển xuống thanh công cụ. */
+@media (max-width: 560px) {
+    .hud-tr { display: none; }
+    .hud-tl { width: 156px; }
+    .brand p { display: none; }
+    .t-long { display: none; }
+    .m-only { display: inline-flex !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .grp-b, .grp-h .chev, .btn { transition: none; }
+}
