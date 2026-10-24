@@ -32,7 +32,7 @@
     const AC = {
         line: 0xf6eddb, detail: 0xfff9ee, roof: 0xf2c6ad, glass: 0xd8ecf3, water: 0xc4e4f1,
         warm: 0xffc97e, crane: 0xf2bd45, leaf: 0xd6e8bf, trunk: 0xe8d7b6, red: 0xff7765,
-        green: 0x8be39a, wake: 0xeef8fc, star: 0xffb08a
+        green: 0x8be39a, wake: 0xeef8fc, star: 0xffb08a, blue: 0x6fb1e8
     };
     //  Mọi nét line-art dùng chung một vật liệu: màu & độ đục đọc thẳng từ đỉnh.
     const artMat = new THREE.LineBasicNodeMaterial({ transparent: true });

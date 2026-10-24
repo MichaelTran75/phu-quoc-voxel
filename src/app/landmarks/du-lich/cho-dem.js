@@ -1,8 +1,9 @@
     /*  CHỢ ĐÊM DINH CẬU — phố chợ chạy theo đúng trục dải chợ trong OSM (~100 m,
-        phóng ~1,5 lần — dài hơn nữa là cắt ngang đường lớn phía nam): hai dãy sạp
-        mái bạt màu quay vào lối giữa, dây đèn giăng
-        chữ chi qua lối — bóng đèn là bể nét nhấp nháy lệch pha, cổng chợ có bảng tên
-        uốn vòm và đèn lồng đỏ ở đầu phố phía bắc. */
+        phóng ~1,5 lần — dài hơn nữa là cắt ngang đường lớn phía nam). Theo ảnh chụp
+        chợ (Wikimedia Commons): hai dãy sạp mái hiên MỘT MÁI dốc ra lối đi, tủ kính
+        bày hàng ở mép sạp, đèn ống dưới mép hiên; dây đèn giăng chữ chi qua lối —
+        bóng đèn là bể nét nhấp nháy lệch pha; cổng có bảng "CHỢ ĐÊM DINH CẬU" hình
+        chữ nhật dưới vòm và đèn lồng đỏ ở đầu phố phía bắc. */
     const NM_AXIS = [[103.96031, 10.21592], [103.96083, 10.21667]];
     function nightMarket(K, A) {
         const [a, b] = NM_AXIS.map(p => lonLatToPx(...p)), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -26,11 +27,16 @@
         for (let u = -HL + 0.4; u <= HL - 0.35; u += 0.8) for (const sv of [-1, 1]) {
             const v = sv * VS;
             if (!okAt(u, v)) continue;
-            const g = K.gy(u, v), f = v - sv * 0.29;
+            //  f: mép sạp phía lối đi; b: mép sau. Hiên một mái: cao ở sau, thấp & chìa ra lối.
+            const g = K.gy(u, v), f = v - sv * 0.29, b = v + sv * 0.29, fe = v - sv * 0.42, hb = g + 0.66, hf = g + 0.5;
             K.fine().col(AC.detail, 0.75);
-            for (const [du, dv] of [[-0.33, -0.29], [0.33, -0.29], [0.33, 0.29], [-0.33, 0.29]]) K.seg(u + du, g, v + dv, u + du, g + 0.5, v + dv);
-            K.seg(u - 0.33, g + 0.3, f, u + 0.33, g + 0.3, f).seg(u - 0.33, g + 0.3, f, u - 0.33, g + 0.3, f + sv * 0.25).seg(u + 0.33, g + 0.3, f, u + 0.33, g + 0.3, f + sv * 0.25);
-            K.coarse().col(tint[n++ % 4], 0.95).gable(u, v, 0.74, 0.66, g + 0.5, 0.22, 0.05);
+            for (const du of [-0.33, 0.33]) K.seg(u + du, g, f, u + du, hf, f).seg(u + du, g, b, u + du, hb, b);
+            K.col(AC.glass, 0.9).box(u, f + sv * 0.08, 0.56, 0.16, g, 0.26);              // tủ kính bày hàng
+            K.col(AC.warm, 0.95).seg(u - 0.25, hf - 0.04, fe + sv * 0.03, u + 0.25, hf - 0.04, fe + sv * 0.03);   // đèn ống dưới mép hiên
+            const tc = tint[n++ % 4];
+            K.coarse().col(tc, 0.95).poly([[u - 0.37, hb, b], [u + 0.37, hb, b], [u + 0.37, hf - 0.02, fe], [u - 0.37, hf - 0.02, fe]], true);
+            K.fine().col(tc, 0.6);
+            for (let k = 1; k < 5; k++) { const x = u - 0.37 + k * 0.148; K.seg(x, hb, b, x, hf - 0.02, fe); }   // nếp tôn / bạt
         }
         //  Dây đèn chữ chi: dây là nét tĩnh, bóng đèn là bể nét.
         const BULB = [], gL = K.gy(0, 0);
@@ -61,7 +67,9 @@
         K.coarse().col(AC.line);
         for (const v of [-1.3, 1.3]) K.seg(gu, gg, v, gu, gg + 1.35, v);
         K.seg(gu, gg + 1.0, -1.3, gu, gg + 1.0, 1.3).curve(t => [gu, gg + 1.35 + 0.28 * Math.sin(Math.PI * t), -1.3 + 2.6 * t], 16);
-        K.fine().col(AC.detail, 0.8).curve(t => [gu, gg + 1.2 + 0.22 * Math.sin(Math.PI * t), -1.15 + 2.3 * t], 14);
+        K.col(AC.red).poly([[gu, gg + 1.04, -0.75], [gu, gg + 1.04, 0.75], [gu, gg + 1.3, 0.75], [gu, gg + 1.3, -0.75]], true);   // bảng tên chợ
+        K.fine().col(AC.detail, 0.8).curve(t => [gu, gg + 1.2 + 0.22 * Math.sin(Math.PI * t), -1.15 + 2.3 * t], 14)
+            .seg(gu, gg + 1.17, -0.6, gu, gg + 1.17, 0.6).seg(gu, gg + 1.12, -0.45, gu, gg + 1.12, 0.45);
         K.col(AC.red);
         for (const v of [-0.85, -0.3, 0.3, 0.85]) {
             K.seg(gu, gg + 1.0, v, gu, gg + 0.93, v);

@@ -1,9 +1,16 @@
     /*  THÁP ĐÈN BIỂN dựng trong khung hiện hành của bộ nét: thân côn bát giác có
         vạch sơn ngang, ban công lan can, buồng đèn kính, chóp. Trả về tâm buồng đèn
-        (toạ độ cục bộ) để gắn tia sáng. */
-    function lightTower(K, u, v, y0, H) {
-        const r0 = H * 0.13, r1 = H * 0.085, rAt = f => r0 + (r1 - r0) * f, a8 = Math.PI / 8;
-        const oct = (y, r) => K.ell(u, y, v, r, r, 8, a8, a8 + Math.PI * 2);
+        (toạ độ cục bộ) để gắn tia sáng. `opt.round`: thân tròn thẳng đứng thay vì
+        côn bát giác; `opt.bands`: màu các khoang sơn — 4 khoang, mỗi khoang 3 vòng
+        sát nhau để đọc ra dải màu (hải đăng Dương Đông sọc xanh trắng). */
+    function lightTower(K, u, v, y0, H, opt) {
+        const round = opt && opt.round, bands = opt && opt.bands;
+        const r0 = H * (round ? 0.1 : 0.13), r1 = round ? r0 : H * 0.085, rAt = f => r0 + (r1 - r0) * f, a8 = Math.PI / 8;
+        const oct = (y, r) => round ? K.ell(u, y, v, r, r, 14) : K.ell(u, y, v, r, r, 8, a8, a8 + Math.PI * 2);
+        if (bands) {
+            K.coarse().col(bands, 0.95);
+            for (let b = 0; b < 4; b++) for (let k = 0; k < 3; k++) { const f = 0.1 + b * 0.22 + k * 0.045; oct(y0 + H * f, rAt(f) * 1.01); }
+        }
         K.coarse().col(AC.line);
         for (let i = 0; i < 8; i += 2) {
             const a = a8 + i / 8 * Math.PI * 2;

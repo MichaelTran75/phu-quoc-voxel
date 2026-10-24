@@ -1,12 +1,17 @@
     /*  THIỀN VIỆN TRÚC LÂM HỘ QUỐC — Bãi Vòng, bờ đông (khởi công 2011, khánh thành
-        cuối 2012), "tựa sơn hướng hải". Theo đúng trình tự vào chùa: tượng Quan Âm
-        lộ thiên cao hơn 30 m trước cổng; cổng tam quan ba lối, mái cong chồng tầng;
-        70 bậc đá có đôi rồng chạy dọc thành bậc; sân Thiên Tỉnh với tượng Phật dưới
-        cây bồ đề; lầu chuông – lầu trống hai bên sân; điện Tam Bảo mái hai tầng; nhà
-        Tổ phía sau; hồ sen có thuỷ đình và cầu; điện Quốc Mẫu, Địa Tạng, Quan Âm.
-        Vị trí từng hạng mục lấy từ OSM rồi giãn ×2,6 quanh cổng (khuôn viên thật chỉ
-        ~300 m); trục chùa là hướng điện chính → cổng, đúng hướng ra biển. Tượng Quan
-        Âm lớn chưa có toạ độ trong dữ liệu — đặt trước cổng theo mô tả lối vào. */
+        cuối 2012), "tựa sơn hướng hải". Bố cục theo ảnh chụp tại chỗ (Wikimedia
+        Commons, 2021) và vị trí hạng mục trong OSM:
+          · cổng tam quan tường vàng, cửa vòm giữa, mái cong chồng tầng, bậc trước cổng;
+          · sân dưới lát gạch đỏ: tượng Phật ngọc ngồi dưới cây bồ đề ngay chân bậc,
+            hai chậu sen lớn, dây cờ phướn năm màu giăng qua sân;
+          · BẬC LỚN: hai dãy thang kẹp giữa một dốc phù điêu rồng vàng nền xanh, bốn
+            hàng rồng đá chạy dọc thành thang (đầu rồng cuộn ở chân);
+          · sân trên: lầu chuông – lầu trống hai bên, điện Tam Bảo mái hai tầng, nhà
+            Tổ phía sau, điện Quốc Mẫu, Địa Tạng, hồ sen có thuỷ đình;
+          · tượng Quan Âm trắng hơn 30 m đứng trên bệ mây ở NÓC điện Quan Âm trên đồi
+            (OSM đặt nút tượng ngay trong toà điện đó).
+        Vị trí lấy từ OSM rồi giãn ×2,6 quanh cổng (khuôn viên thật chỉ ~300 m); trục
+        chùa là hướng điện chính → cổng, đúng hướng ra biển. */
     const HQ = {
         hall: [104.02812, 10.11050], to: [104.02789, 10.11066], bell: [104.02822, 10.11025], drum: [104.02840, 10.11058],
         gate: [104.02889, 10.11010], pond: [104.02898, 10.11072], diaTang: [104.02920, 10.11089],
@@ -23,50 +28,104 @@
         const across = fn => { K.frame(o.px - CX, 0, o.py - CZ, yaw + Math.PI / 2); fn(); home(); };
         //  Mái nóc ngang mặt tiền tại (u, v): rộng w theo v, sâu d theo u.
         const roofX = (u, v, w, d, y, h, lift) => across(() => K.curvedRoof(v, -u, w, d, y, h, lift));
+        //  Hình bóng đối xứng trong mặt phẳng đứng: `prof` là [nửa bề ngang, cao],
+        //  `side(w)` trả về độ lệch [du, dv] — vẽ hai mặt vuông góc cho tượng tròn.
+        const sil = (u, v, y0, prof, sc, side) => K.poly(prof.map(([w, y]) => [-w, y]).concat(prof.slice().reverse().map(([w, y]) => [w, y]))
+            .map(([w, y]) => { const [du, dv] = side(w * sc); return [u + du, y0 + y * sc, v + dv]; }), true);
         home();
         const gG = Math.max(K.gy(0, -1.2), K.gy(0, 1.2), K.gy(0, 0)), hu = L.hall[0];
-        const uF = Math.max(L.bell[0], L.drum[0]) + 1.0;                        // mép sân trên, đầu dốc bậc
+        const uF = Math.max(L.bell[0], L.drum[0]) + 1.0;                        // mép sân trên, đỉnh bậc lớn
         const yT = Math.max(gG + 1.0, K.gy(hu, 0), K.gy(hu, -1.4), K.gy(hu, 1.4), K.gy(uF, 0)) + 0.02;
-        //  Cổng tam quan: gian giữa cao hai tầng mái, hai gian bên một tầng.
-        K.coarse().col(AC.line);
-        for (const v of [-0.5, 0.5]) for (const u of [-0.3, 0.3]) K.seg(u, gG, v, u, gG + 1.25, v);
-        for (const v of [-1.2, 1.2]) for (const u of [-0.25, 0.25]) K.seg(u, gG, v, u, gG + 0.9, v);
-        K.fine().col(AC.detail, 0.8).rect(-0.3, -0.5, 0.3, 0.5, gG + 1.0).rect(-0.25, -1.2, 0.25, -0.5, gG + 0.7).rect(-0.25, 0.5, 0.25, 1.2, gG + 0.7);
+        const uB = -2.35, yP = gG + 0.02;                                        // chân bậc lớn, mặt sân dưới
+
+        //  Cổng tam quan: khối giữa cao, hai khối bên thấp, tường vàng, cửa vòm.
+        K.coarse().col(AC.line).box(0, 0, 0.6, 1.0, gG, 1.25).box(0, -0.85, 0.55, 0.7, gG, 0.9).box(0, 0.85, 0.55, 0.7, gG, 0.9);
+        const arch = (u, v, w, h) => K.poly([[u, gG, v - w]].concat(Array.from({ length: 9 }, (_, i) => {
+            const a = Math.PI - i / 8 * Math.PI; return [u, gG + h - w + Math.sin(a) * w, v + Math.cos(a) * w];
+        }), [[u, gG, v + w]]));
+        K.col(AC.warm, 0.95); arch(0.3, 0, 0.25, 0.75);
+        K.fine().col(AC.detail, 0.8); arch(-0.3, 0, 0.25, 0.75); arch(0.28, -0.85, 0.12, 0.45); arch(0.28, 0.85, 0.12, 0.45);
+        K.col(AC.warm, 0.9).poly([[0.31, gG + 0.85, -0.36], [0.31, gG + 0.85, 0.36], [0.31, gG + 1.05, 0.36], [0.31, gG + 1.05, -0.36]], true);   // bảng hiệu
+        for (let i = 1; i <= 5; i++) K.col(AC.detail, 0.7).seg(0.3 + i * 0.12, gG - i * 0.05, -0.55, 0.3 + i * 0.12, gG - i * 0.05, 0.55);  // bậc trước cổng
         K.coarse().col(AC.roof);
         roofX(0, 0, 1.45, 0.95, gG + 1.25, 0.24, 0.14); roofX(0, 0, 1.05, 0.7, gG + 1.55, 0.3, 0.13);
         roofX(0, -0.85, 0.95, 0.8, gG + 0.9, 0.2, 0.1); roofX(0, 0.85, 0.95, 0.8, gG + 0.9, 0.2, 0.1);
-        //  70 bậc đá: thành bậc, mặt bậc (vẽ cách một), đôi rồng uốn khúc dọc hai bên.
-        const s0 = -0.45, sAt = t => [s0 + (uF - s0) * t, gG + (yT - gG) * t];
-        K.coarse().col(AC.line);
-        for (const v of [-0.55, 0.55]) K.seg(s0, gG, v, uF, yT, v);
-        K.fine().col(AC.detail, 0.75);
-        for (let i = 1; i < 35; i++) { const [u, y] = sAt(i / 35); K.seg(u, y, -0.53, u, y, 0.53); }
+
+        //  Sân dưới lát gạch đỏ: viền + mạch gạch.
+        K.fine().col(AC.detail, 0.6).rect(uB, -2.8, -0.3, 2.8, yP);
+        K.col(AC.roof, 0.35);
+        for (let u = uB + 0.35; u < -0.3; u += 0.35) K.seg(u, yP, -2.8, u, yP, 2.8);
+        for (let v = -2.45; v < 2.8; v += 0.35) K.seg(uB, yP, v, -0.3, yP, v);
+        //  Cây bồ đề + tượng Phật ngọc (xanh ngọc) ngồi thiền trên bệ, quay ra cổng.
+        K.coarse().col(AC.trunk).seg(-2.05, yP, 0, -2.05, yP + 0.7, 0);
+        K.col(AC.leaf).ell(-2.05, yP + 1.0, 0, 0.7, 0.7, 18).curve(t => { const a = t * Math.PI * 2; return [-2.05, yP + 1.0 + Math.sin(a) * 0.4, Math.cos(a) * 0.7]; }, 18);
+        K.fine().col(AC.leaf, 0.75).ell(-2.05, yP + 1.25, 0, 0.45, 0.45, 12);
+        const SEAT = [[0.25, 0], [0.22, 0.1], [0.15, 0.16], [0.13, 0.36], [0.06, 0.44]];
+        K.fine().col(AC.green, 0.9).box(-1.6, 0, 0.4, 0.55, yP, 0.1);
+        K.coarse().col(AC.green);
+        sil(-1.6, 0, yP + 0.1, SEAT, 1.1, w => [0, w]); sil(-1.6, 0, yP + 0.1, SEAT, 1.1, w => [w * 0.8, 0]);
+        K.curve(t => { const a = t * Math.PI * 2; return [-1.6, yP + 0.67 + Math.sin(a) * 0.08, Math.cos(a) * 0.07]; }, 10);
+        //  Hai chậu sen lớn hai bên tượng.
         for (const sv of [-1, 1]) {
-            const v = sv * 0.78;
-            K.coarse().col(AC.warm, 0.9).curve(t => { const [u, y] = sAt(t); return [u, y + 0.3 + 0.1 * Math.sin(t * Math.PI * 9), v]; }, 72);
-            K.fine().curve(t => { const [u, y] = sAt(t); return [u, y + 0.16 + 0.1 * Math.sin(t * Math.PI * 9 - 0.6), v]; }, 72)
-                .vring(s0 + 0.15, gG + 0.48, v, 0.17, 10).seg(s0 - 0.02, gG + 0.48, v, s0 - 0.2, gG + 0.38, v);      // đầu rồng cuộn
+            const pu = -1.0, pv = sv * 1.7;
+            K.coarse().col(AC.trunk).ell(pu, yP + 0.24, pv, 0.28, 0.28, 14);
+            K.fine().col(AC.trunk, 0.8).ell(pu, yP, pv, 0.2, 0.2, 12);
+            for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; K.seg(pu + Math.cos(a) * 0.2, yP, pv + Math.sin(a) * 0.2, pu + Math.cos(a) * 0.28, yP + 0.24, pv + Math.sin(a) * 0.28); }
+            K.col(AC.leaf, 0.9);
+            for (const [du, dv] of [[0.08, 0.06], [-0.1, 0.04], [0.02, -0.11]]) K.ell(pu + du, yP + 0.26, pv + dv, 0.09, 0.09, 7);
         }
-        //  Tường kè sân trên: mép trên, chân tường bám đất, hai hàng mạch đá chỉ vẽ
-        //  ở phần tường nhô trên mặt đất; trụ ở hai đầu và hai bên đầu bậc.
-        K.coarse().col(AC.line).seg(uF, yT, -3.0, uF, yT, -0.8).seg(uF, yT, 0.8, uF, yT, 3.0);
+
+        //  BẬC LỚN: hai dãy thang + dốc phù điêu giữa, bốn hàng rồng đá.
+        const sAt = t => [uB + (uF - uB) * t, yP + (yT - yP) * t];
+        for (const sv of [-1, 1]) {
+            const vi = sv * 0.95, vo = sv * 1.85;
+            K.coarse().col(AC.line);
+            for (const v of [vi, vo]) K.seg(uB, yP, v, uF, yT, v);
+            K.fine().col(AC.detail, 0.75);
+            for (let i = 1; i < 30; i++) { const [u, y] = sAt(i / 30); K.seg(u, y, vi, u, y, vo); }
+        }
+        K.coarse().col(AC.warm, 0.95);
+        for (const v of [-0.85, 0.85]) K.seg(uB, yP, v, uF, yT, v);
+        K.seg(uB, yP, -0.85, uB, yP, 0.85).seg(uF, yT, -0.85, uF, yT, 0.85);
+        K.fine().col(AC.warm, 0.85);
+        for (const ph of [0, Math.PI]) K.curve(t => { const [u, y] = sAt(0.06 + t * 0.88); return [u, y + 0.02, 0.42 * Math.sin(t * Math.PI * 3 + ph)]; }, 40);   // đôi rồng phù điêu
+        for (const sv of [-1, 1]) K.curve(t => { const [u, y] = sAt(t); return [u, y + 0.02, sv * (Math.floor(t * 34) % 2 ? 0.78 : 0.72)]; }, 68);   // viền hồi văn
+        K.col(AC.water, 0.8);
+        for (const [t, v] of [[0.2, 0.3], [0.35, -0.45], [0.55, 0.15], [0.7, -0.25], [0.85, 0.4]]) {   // mây
+            const [u, y] = sAt(t);
+            K.curve(q => { const a = q * Math.PI * 2; return [u + Math.cos(a) * 0.12, y + 0.02 + Math.cos(a) * 0.12 * (yT - yP) / (uF - uB), v + Math.sin(a) * 0.1]; }, 10);
+        }
+        for (const v of [-1.9, -0.9, 0.9, 1.9]) {
+            const ph = v * 2;
+            K.coarse().col(AC.detail, 0.9).curve(t => { const [u, y] = sAt(t); return [u, y + 0.3 + 0.1 * Math.sin(t * Math.PI * 9 + ph), v]; }, 72);
+            K.fine().curve(t => { const [u, y] = sAt(t); return [u, y + 0.16 + 0.1 * Math.sin(t * Math.PI * 9 - 0.6 + ph), v]; }, 72)
+                .vring(uB + 0.15, yP + 0.46, v, 0.17, 10).seg(uB - 0.02, yP + 0.46, v, uB - 0.2, yP + 0.36, v);   // đầu rồng cuộn
+        }
+        //  Dây cờ phướn năm màu: từ nóc cổng lên sân trên, cờ tam giác rủ dưới dây.
+        const FLAG = [AC.warm, AC.red, AC.detail, AC.water, AC.green];
+        for (const sv of [-1, 1]) {
+            const a = [-0.1, gG + 1.4, sv * 0.9], b = [uF - 0.3, yT + 1.35, sv * 1.95];
+            const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.35 * Math.sin(Math.PI * t), a[2] + (b[2] - a[2]) * t];
+            K.fine().col(AC.detail, 0.5).curve(at, 20);
+            for (let i = 1; i < 16; i++) {
+                const p = at(i / 16), q = at((i + 0.6) / 16);
+                K.col(FLAG[i % 5], 0.95).poly([p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 0.16, (p[2] + q[2]) / 2], q]);
+            }
+        }
+
+        //  Tường kè sân trên (hai bên bậc lớn): mép trên, chân tường bám đất, mạch đá.
+        K.coarse().col(AC.line).seg(uF, yT, -3.0, uF, yT, -1.95).seg(uF, yT, 1.95, uF, yT, 3.0);
         K.fine().col(AC.detail, 0.6);
         for (const sv of [-1, 1]) {
-            const vA = sv * 0.8, vB = sv * 3.0, gAt = v => Math.min(yT, K.gy(uF + 0.05, v));
-            K.curve(t => { const v = vA + (vB - vA) * t; return [uF, gAt(v), v]; }, 12);
+            const vA = sv * 1.95, vB = sv * 3.0, gAt = v => Math.min(yT, K.gy(uF + 0.05, v));
+            K.curve(t => { const v = vA + (vB - vA) * t; return [uF, gAt(v), v]; }, 6);
             for (const v of [vA, vB]) K.seg(uF, gAt(v), v, uF, yT, v);
-            for (const f of [0.33, 0.66]) for (let i = 0; i < 11; i++) {
-                const v0 = vA + (vB - vA) * i / 11, v1 = vA + (vB - vA) * (i + 1) / 11, y = yT - (yT - gG) * f;
+            for (const f of [0.33, 0.66]) for (let i = 0; i < 5; i++) {
+                const v0 = vA + (vB - vA) * i / 5, v1 = vA + (vB - vA) * (i + 1) / 5, y = yT - (yT - gG) * f;
                 if (y > gAt(v0) + 0.05 && y > gAt(v1) + 0.05) K.seg(uF, y, v0, uF, y, v1);
             }
         }
         K.rect(hu + 1.15, -2.9, uF, 2.9, yT);
-        //  Tượng Phật Thích Ca ngọc cẩm thạch dưới cây bồ đề, góc sân.
-        const bu = uF - 0.75, bv = 2.4;
-        K.coarse().col(AC.trunk).seg(bu, yT, bv, bu, yT + 0.75, bv);
-        K.col(AC.leaf).ell(bu, yT + 0.95, bv, 0.55, 0.55, 14).curve(t => { const a = t * Math.PI * 2; return [bu + Math.cos(a) * 0.55, yT + 0.95 + Math.sin(a) * 0.32, bv]; }, 14);
-        K.fine().col(AC.detail).rect(bu + 0.25, bv - 0.16, bu + 0.55, bv + 0.16, yT + 0.1).curve(t => { const a = t * Math.PI; return [bu + 0.4, yT + 0.1 + Math.sin(a) * 0.3, bv - 0.14 * Math.cos(a)]; }, 8)
-            .vring(bu + 0.4, yT + 0.48, bv, 0.07, 8);
         //  Lầu chuông, lầu trống: hai tầng mái, chuông đồng / trống treo giữa.
         const tower = (u, v, bell) => {
             if (!okAt(u, v)) return;
@@ -111,13 +170,39 @@
             K.coarse().col(AC.line).box(tu, tv, 1.2, 2.0, g, 0.7);
             K.col(AC.roof); roofX(tu, tv, 2.5, 1.6, g + 0.7, 0.38, 0.18);
         }
-        //  Các điện phụ: Quốc Mẫu, Quan Âm, Địa Tạng — nóc ngang, một tầng mái.
-        for (const k of ['quocMau', 'quanAm', 'diaTang']) {
+        //  Điện Quốc Mẫu, Địa Tạng — nóc ngang, một tầng mái.
+        for (const k of ['quocMau', 'diaTang']) {
             const [u, v] = L[k];
             if (!okAt(u, v)) continue;
             const g = Math.max(K.gy(u - 0.5, v - 0.5), K.gy(u + 0.5, v + 0.5), K.gy(u, v));
             K.coarse().col(AC.line).box(u, v, 1.0, 1.3, g, 0.6);
             K.col(AC.roof); roofX(u, v, 1.9, 1.4, g + 0.6, 0.34, 0.18);
+        }
+        //  Điện Quan Âm trên đồi, tượng Quan Âm trắng đứng trên bệ mây ở nóc điện:
+        //  bệ ba tầng mây cuộn (vòng có múi), hai hình bóng vuông góc cho thân tượng,
+        //  hào quang sau đầu; tượng nhìn ra biển.
+        const [qu, qv] = L.quanAm;
+        if (okAt(qu, qv)) {
+            const g = Math.max(K.gy(qu - 0.6, qv - 0.6), K.gy(qu + 0.6, qv + 0.6), K.gy(qu + 0.6, qv - 0.6), K.gy(qu - 0.6, qv + 0.6), K.gy(qu, qv));
+            K.coarse().col(AC.line).box(qu, qv, 1.3, 1.3, g, 0.6);
+            K.col(AC.roof).curvedRoof(qu, qv, 2.0, 2.0, g + 0.6, 0.3, 0.18);
+            const lobe = (y, r) => K.curve(t => { const a = t * Math.PI * 2, k = 1 + 0.14 * Math.abs(Math.sin(a * 4)); return [qu + Math.cos(a) * r * k, y, qv + Math.sin(a) * r * k]; }, 32);
+            K.coarse().col(AC.detail);
+            [[0, 0.55], [0.24, 0.46], [0.46, 0.37]].forEach(([dy, r]) => lobe(g + 0.78 + dy, r));
+            K.fine().col(AC.detail, 0.75);
+            for (let i = 0; i < 8; i++) {                                       // nếp mây giữa các tầng
+                const a = i / 8 * Math.PI * 2;
+                K.curve(t => { const r = 0.55 - 0.18 * t + 0.05 * Math.sin(t * Math.PI); return [qu + Math.cos(a) * r, g + 0.78 + t * 0.46, qv + Math.sin(a) * r]; }, 4);
+            }
+            const H = 2.6, sc = H / 2.1, y0 = g + 1.26, prof = [[0.27, 0], [0.24, 0.35], [0.2, 0.9], [0.22, 1.35], [0.25, 1.6], [0.17, 1.72], [0.07, 1.8]];
+            K.coarse().col(AC.detail);
+            sil(qu, qv, y0, prof, sc, w => [0, w]); sil(qu, qv, y0, prof, sc, w => [w * 0.7, 0]);
+            const yh = y0 + 1.92 * sc;
+            K.curve(t => { const a = t * Math.PI * 2; return [qu, yh + Math.sin(a) * 0.12 * sc, qv + Math.cos(a) * 0.1 * sc]; }, 12);
+            K.fine().col(AC.warm, 0.85).curve(t => { const a = t * Math.PI * 2; return [qu - 0.08, yh + Math.sin(a) * 0.28 * sc, qv + Math.cos(a) * 0.28 * sc]; }, 20);
+            K.col(AC.detail, 0.6);
+            for (const w of [-0.09, 0.09]) K.seg(qu, y0 + 0.06 * sc, qv + w * sc, qu, y0 + 1.45 * sc, qv + w * 0.7 * sc);
+            K.seg(qu + 0.05, y0 + 1.25 * sc, qv - 0.2 * sc, qu + 0.05, y0 + 1.25 * sc, qv + 0.2 * sc);           // tay áo ngang ngực
         }
         //  Hồ sen: thuỷ đình trên đảo nhỏ, cầu cong nối bờ.
         const [pu, pv] = L.pond;
@@ -132,30 +217,6 @@
             K.col(AC.roof).curvedRoof(pu, pv, 0.65, 0.65, g + 0.45, 0.28, 0.12);
             K.fine().col(AC.detail, 0.85);
             for (const d of [-0.12, 0.12]) K.curve(t => [pu + 0.38 + 0.9 * t, g + 0.06 + 0.22 * Math.sin(Math.PI * t), pv + d], 8);
-        }
-        //  Tượng Quan Âm lộ thiên trước cổng: bệ sen + hai hình bóng vuông góc (chính
-        //  diện, mặt bên) để nhìn hướng nào cũng ra dáng tượng; hào quang sau đầu.
-        let qa = null;
-        for (const [u, v] of [[1.5, -2.3], [1.5, 2.3], [1.0, -3.2]]) if (okAt(u, v) && okAt(u + 0.5, v)) { qa = [u, v]; break; }
-        if (qa) {
-            const [u, v] = qa, g = Math.max(K.gy(u, v), K.gy(u + 0.4, v), K.gy(u - 0.4, v)), H = 2.9, sc = H / 2.1;
-            K.coarse().col(AC.detail).ell(u, g, v, 0.55, 0.55, 16).ell(u, g + 0.24, v, 0.46, 0.46, 16);
-            K.fine().col(AC.detail, 0.8);
-            for (let i = 0; i < 12; i++) {                                     // cánh sen
-                const a = i / 12 * Math.PI * 2;
-                K.curve(t => { const r = 0.46 + 0.14 * Math.sin(t * Math.PI); return [u + Math.cos(a) * r, g + 0.24 + t * 0.22, v + Math.sin(a) * r]; }, 4);
-            }
-            const y0 = g + 0.46, prof = [[0.27, 0], [0.24, 0.35], [0.2, 0.9], [0.22, 1.35], [0.25, 1.6], [0.17, 1.72], [0.07, 1.8]];
-            const sil = side => K.poly(prof.map(([w, y]) => [-w, y]).concat(prof.slice().reverse().map(([w, y]) => [w, y]))
-                .map(([w, y]) => { const [du, dv] = side(w * sc); return [u + du, y0 + y * sc, v + dv]; }), true);
-            K.coarse().col(AC.detail);
-            sil(w => [0, w]); sil(w => [w * 0.7, 0]);
-            const yh = y0 + 1.92 * sc;
-            K.curve(t => { const a = t * Math.PI * 2; return [u, yh + Math.sin(a) * 0.12 * sc, v + Math.cos(a) * 0.1 * sc]; }, 12);
-            K.fine().col(AC.warm, 0.85).curve(t => { const a = t * Math.PI * 2; return [u - 0.08, yh + Math.sin(a) * 0.28 * sc, v + Math.cos(a) * 0.28 * sc]; }, 20);
-            K.col(AC.detail, 0.6);
-            for (const w of [-0.09, 0.09]) K.seg(u, y0 + 0.06 * sc, v + w * sc, u, y0 + 1.45 * sc, v + w * 0.7 * sc);
-            K.seg(u + 0.05, y0 + 1.25 * sc, v - 0.2 * sc, u + 0.05, y0 + 1.25 * sc, v + 0.2 * sc);                 // tay áo ngang ngực
         }
     }
 
