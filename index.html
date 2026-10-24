@@ -1150,6 +1150,43 @@ const INFRA = [
                     sub: 'Bảo tàng tư nhân về lịch sử – văn hoá đảo',
                     cat: 'tour', icon: '🏛️', major: 0, src: 'osm', grp: 'tour', dir: -78, len: 110,
                     lon: 103.96734, lat: 10.19285, zoom: 15.0, pitch: 0, bearing: 0
+                },
+                {
+                    name: 'Dinh Cậu',
+                    sub: 'Miếu trên ghềnh đá cửa biển Dương Đông · xây kiên cố năm 1937, trùng tu 1997 · 29 bậc đá · kề hải đăng Dương Đông (chớp nhóm 3, chu kỳ 9 giây, tầm 10 hải lý)',
+                    cat: 'tour', icon: '🛕', major: 1, src: 'osm', grp: 'tour', dir: -100, len: 132,
+                    lon: 103.95641, lat: 10.21722, zoom: 15.2, pitch: 0, bearing: 0
+                },
+                {
+                    name: 'Thiền viện Trúc Lâm Hộ Quốc',
+                    sub: 'Chùa lớn nhất đảo · khởi công 2011, khánh thành cuối 2012 · khuôn viên gần 12 ha trong quần thể 110 ha · tựa núi hướng biển: tượng Quan Âm cao hơn 30 m, tam quan mái cong chồng tầng, 70 bậc đá lên chánh điện',
+                    cat: 'tour', icon: '☸️', major: 1, src: 'osm', grp: 'tour', dir: 80, len: 124,
+                    lon: 104.02852, lat: 10.11071, zoom: 15.0, pitch: 0, bearing: 0
+                },
+                {
+                    name: 'Chợ đêm Dinh Cậu',
+                    sub: 'Hơn 100 gian hàng hải sản, ăn uống, quà lưu niệm · họp khoảng 17:00–23:00',
+                    cat: 'tour', icon: '🏮', major: 0, src: 'osm', grp: 'tour', dir: 60, len: 104,
+                    lon: 103.96058, lat: 10.21630, zoom: 15.4, pitch: 0, bearing: 0
+                },
+                {
+                    name: 'Nhà thùng nước mắm Khải Hoàn',
+                    sub: 'Ủ chượp cá cơm trong thùng gỗ ít nhất 12 tháng · nước mắm Phú Quốc là sản phẩm đầu tiên của Việt Nam được EU bảo hộ tên gọi xuất xứ (PDO, 10/2012)',
+                    cat: 'tour', icon: '🐟', major: 0, src: 'osm', grp: 'tour', dir: 70, len: 118,
+                    lon: 103.97150, lat: 10.21995, zoom: 15.2, pitch: 0, bearing: 0
+                },
+                {
+                    name: 'Vườn tiêu Ngọc Hà',
+                    sub: 'Vườn tiêu leo trụ mở cho khách tham quan · ven Dương Đông',
+                    cat: 'tour', icon: '🌿', major: 0, src: 'osm', grp: 'tour', dir: 90, len: 110,
+                    lon: 103.98348, lat: 10.21133, zoom: 15.2, pitch: 0, bearing: 0
+                },
+                {
+                    name: 'Sân golf Vinpearl Phú Quốc',
+                    sub: '27 hố · thiết kế IMG Worldwide · mở cửa 2014 · cạnh VinWonders, Bãi Dài · bố cục hố trên bản đồ là phỏng dựng trong đúng đường biên sân',
+                    cat: 'tour', icon: '⛳', major: 0, src: 'osm', grp: 'tour', dir: -60, len: 120,
+                    lon: 103.85074, lat: 10.34907, zoom: 13.8, pitch: 0, bearing: 0
+
                 }
             );
 
@@ -2608,8 +2645,24 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
         RUNWAYS = data.features.filter(
             f => f.properties && f.properties.c === 'runway' && f.geometry
                 && f.geometry.type === 'LineString').map(f => f.geometry.coordinates);
+        //  …và đường bộ thành mảng đoạn phẳng [x0, y0, x1, y1, nửa bề rộng dải] theo
+        //  pixel DEM: công trình dựng cạnh đường quay theo hướng đường và lùi ra khỏi
+        //  lòng đường (xem besideRoad). ~1.900 đoạn, 38 KB.
+        const rs = [];
+        for (const f of data.features) {
+            const c = f.properties && f.properties.c, g = f.geometry;
+            if (!g || g.type !== 'LineString' || c === 'cable' || c === 'runway' || c === 'taxiway') continue;
+            const hw = (ROAD_STYLE[c] || ROAD_STYLE.minor).w / 2;
+            let p = lonLatToPx(...g.coordinates[0]);
+            for (let i = 1; i < g.coordinates.length; i++) {
+                const q = lonLatToPx(...g.coordinates[i]);
+                rs.push(p[0], p[1], q[0], q[1], hw);
+                p = q;
+            }
+        }
+        ROAD_SEGS = new Float32Array(rs);
     }
-    let CABLE = [];
+    let CABLE = [], ROAD_SEGS = new Float32Array(0);
 
     /* ── 5c bis · CÔNG TRÌNH LINE-ART ──────────────────────────────────────
        Vẽ bằng NÉT, không đổ khối: nền đã là hàng trăm nghìn khối đặc, thêm khối
@@ -2619,9 +2672,12 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
        MỖI LỚP MỘT BỘ CÔNG TRÌNH, bật tắt cùng ghim của lớp đó:
          · Du lịch   — công viên VinWonders, Aquatopia Hòn Thơm, Grand World, Safari,
                        Cầu Hôn, cụm APEC, nhà tù, vườn quốc gia, Suối Tranh, Tiên Sơn
-                       Đỉnh, bảo tàng, 4 cụm nghỉ dưỡng, 3 làng chài, thuyền, chim;
+                       Đỉnh, bảo tàng, Dinh Cậu & hải đăng Dương Đông, Thiền viện Hộ
+                       Quốc, chợ đêm Dinh Cậu, nhà thùng nước mắm, vườn tiêu, sân golf
+                       27 hố, 4 cụm nghỉ dưỡng, 3 làng chài, thuyền, chim;
          · Giao thông — sân bay (nhà ga, đài kiểm soát, máy bay đỗ & bay), 5 cảng,
-                       phà chạy ĐÚNG 4 tuyến trong dữ liệu, cáp treo Hòn Thơm;
+                       phà chạy ĐÚNG 4 tuyến trong dữ liệu, cáp treo Hòn Thơm, hải
+                       đăng An Thới & Hòn Dăm;
          · Hạ tầng    — đập & trạm bơm Dương Đông, 2 nhà máy nước, 2 hồ quy hoạch,
                        2 nhà máy rác. Hạng mục quy hoạch vẽ NÉT ĐỨT, như viền thẻ ghim.
 
@@ -2998,6 +3054,39 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
     };
     //  Điểm cục bộ (u, v) của một khung → pixel DEM, để thử đất/nước tại đó.
     const localPx = (o, yaw, u, v) => [o.px + u * Math.cos(yaw) - v * Math.sin(yaw), o.py + u * Math.sin(yaw) + v * Math.cos(yaw)];
+    //  Đoạn đường gần nhất: khoảng cách tới MÉP dải đường, hướng đoạn, chân vuông góc.
+    function roadNear(px, py) {
+        const R = ROAD_SEGS;
+        let d = Infinity, a = 0, fx = px, fy = py;
+        for (let i = 0; i < R.length; i += 5) {
+            const x0 = R[i], y0 = R[i + 1], dx = R[i + 2] - x0, dy = R[i + 3] - y0, l2 = dx * dx + dy * dy || 1;
+            const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)), qx = x0 + dx * t, qy = y0 + dy * t;
+            const e = Math.hypot(px - qx, py - qy) - R[i + 4];
+            if (e < d) { d = e; a = Math.atan2(dy, dx); fx = qx; fy = qy; }
+        }
+        return { d, a, fx, fy };
+    }
+    /*  Đặt một khu chữ nhật (nửa dài hu dọc đường, nửa rộng hv) cạnh đường gần
+        nhất: quay theo hướng đường, lùi về phía có ghim tới khi cả khu nằm trên
+        đất và không chạm lòng đường nào. Toạ độ chép từ OSM thường là một điểm
+        ngay mép đường — dựng nguyên chỗ thì công trình đè lên dải đường. */
+    function besideRoad(px, py, hu, hv) {
+        const r = roadNear(px, py), c = Math.cos(r.a), s = Math.sin(r.a);
+        const nx = -s, ny = c, side = (px - r.fx) * nx + (py - r.fy) * ny >= 0 ? 1 : -1;
+        const clear = (x0, y0) => {
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+                const x = x0 + c * a * hu - s * b * hv, y = y0 + s * a * hu + c * b * hv;
+                if (!isLand(x, y) || roadNear(x, y).d < 0.25) return false;
+            }
+            return true;
+        };
+        if (clear(px, py)) return { px, py, yaw: r.a };
+        for (let off = hv + 0.4; off <= hv + 5; off += 0.25) {
+            const x = r.fx + nx * side * off, y = r.fy + ny * side * off;
+            if (clear(x, y)) return { px: x, py: y, yaw: r.a };
+        }
+        return { px, py, yaw: r.a };
+    }
 
     /* ════════ DU LỊCH ════════ */
 
@@ -3626,6 +3715,535 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
         for (const [u, v] of [[1.6, -2.2], [1.6, 2.2], [-2.6, -2.6], [-2.6, 2.6]]) K.tree(u, 0, v, 1.1, 0.4);
     }
 
+    /*  THÁP ĐÈN BIỂN dựng trong khung hiện hành của bộ nét: thân côn bát giác có
+        vạch sơn ngang, ban công lan can, buồng đèn kính, chóp. Trả về tâm buồng đèn
+        (toạ độ cục bộ) để gắn tia sáng. */
+    function lightTower(K, u, v, y0, H) {
+        const r0 = H * 0.13, r1 = H * 0.085, rAt = f => r0 + (r1 - r0) * f, a8 = Math.PI / 8;
+        const oct = (y, r) => K.ell(u, y, v, r, r, 8, a8, a8 + Math.PI * 2);
+        K.coarse().col(AC.line);
+        for (let i = 0; i < 8; i += 2) {
+            const a = a8 + i / 8 * Math.PI * 2;
+            K.seg(u + Math.cos(a) * r0, y0, v + Math.sin(a) * r0, u + Math.cos(a) * r1, y0 + H, v + Math.sin(a) * r1);
+        }
+        oct(y0, r0);
+        K.fine().col(AC.detail, 0.8);
+        for (let i = 1; i < 8; i += 2) {
+            const a = a8 + i / 8 * Math.PI * 2;
+            K.seg(u + Math.cos(a) * r0, y0, v + Math.sin(a) * r0, u + Math.cos(a) * r1, y0 + H, v + Math.sin(a) * r1);
+        }
+        for (let f = 0.2; f < 0.95; f += 0.2) oct(y0 + H * f, rAt(f));          // vạch sơn ngang
+        K.seg(u + r0 * 0.98, y0, v - 0.08, u + r0 * 0.98, y0 + 0.32, v - 0.08).seg(u + r0 * 0.98, y0 + 0.32, v - 0.08, u + r0 * 0.98, y0 + 0.32, v + 0.08)
+            .seg(u + r0 * 0.98, y0 + 0.32, v + 0.08, u + r0 * 0.98, y0, v + 0.08);   // cửa chân tháp
+        const yb = y0 + H, rb = r1 * 1.6, rl = r1 * 0.8, hl = H * 0.14;
+        K.coarse().col(AC.line).ell(u, yb, v, rb, rb, 12);                       // ban công
+        K.fine().col(AC.detail, 0.8).ell(u, yb + 0.15, v, rb, rb, 12);
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; K.seg(u + Math.cos(a) * rb, yb, v + Math.sin(a) * rb, u + Math.cos(a) * rb, yb + 0.15, v + Math.sin(a) * rb); }
+        K.coarse().col(AC.glass, 0.95).cyl(u, v, rl, yb, hl, 10, 6);             // buồng đèn kính
+        K.col(AC.line);
+        for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; K.seg(u + Math.cos(a) * rl, yb + hl, v + Math.sin(a) * rl, u, yb + hl * 1.8, v); }
+        K.seg(u, yb + hl * 1.8, v, u, yb + hl * 2.3, v);
+        return [u, yb + hl * 0.5, v];
+    }
+
+    /*  DINH CẬU — miếu trên ghềnh đá cửa biển Dương Đông (xây kiên cố năm 1937,
+        trùng tu 1997): khối đá nhô lên khỏi mặt nước, 29 bậc đá có lan can dẫn từ
+        bờ lên, cổng nhỏ đầu bậc, miếu mái ngói cong đầu đao nhìn ra biển. Kề miếu,
+        phía biển, là HẢI ĐĂNG DƯƠNG ĐÔNG — hải đồ ghi Fl(3) W 9s, cao 15 m, tầm 10
+        hải lý: tia sáng là bể nét bật đúng ba chớp rồi tối hết chu kỳ 9 giây. Trên
+        bờ phía sau là Dinh Bà Thủy Long Thánh Mẫu và cổng của nó; kè chắn sóng phía
+        bắc dựng theo đúng đường viền OSM, có đèn nhỏ ở đầu kè. Ghềnh và miếu thật
+        chỉ hơn chục mét — phóng lên cỡ ký hiệu; Dinh Bà và kè giữ đúng vị trí. */
+    const DC_KE = [[103.95629, 10.21746], [103.95571, 10.21801], [103.9542, 10.21853], [103.95411, 10.21851],
+        [103.95408, 10.21845], [103.9541, 10.2184], [103.95563, 10.21789], [103.95619, 10.21736]];
+    const DC_KE_LIGHT = [103.95419, 10.21846], DC_BA = [103.95740, 10.21668], DC_BA_GATE = [103.95728, 10.21693];
+    function dinhCau(K, A, s) {
+        const yaw = dirTo(s.px, s.py, false), SY = SEA_Y(), cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const loc = (lon, lat) => { const [px, py] = lonLatToPx(lon, lat), dx = px - s.px, dz = py - s.py; return [dx * cy + dz * sy, -dx * sy + dz * cy]; };
+        const home = () => K.frame(s.x, 0, s.z, yaw);
+        //  Mái có nóc chạy NGANG mặt tiền: vẽ trong khung xoay 90°, ở đó (x, z) = (v, −u).
+        const across = fn => { K.frame(s.x, 0, s.z, yaw + Math.PI / 2); fn(); home(); };
+        home();
+        //  Ghềnh đá: vòng đồng mức méo theo hai sóng sin, thu dần lên đỉnh phẳng.
+        const RC = 0.7, TOP = SY + 1.7;
+        const rr = (a, R) => R * (1 + 0.12 * Math.sin(3 * a + 0.5) + 0.07 * Math.sin(5 * a + 1.3));
+        const ring = (y, R) => K.curve(t => { const a = t * Math.PI * 2; return [RC + Math.cos(a) * rr(a, R), y, Math.sin(a) * rr(a, R)]; }, 36);
+        K.coarse().col(AC.line);
+        ring(SY + 0.04, 2.0); ring(TOP, 1.25);
+        K.fine().col(AC.detail, 0.75);
+        ring(SY + 0.65, 1.82); ring(SY + 1.2, 1.55);
+        for (let i = 0; i < 12; i++) {                                          // khe đá dọc sườn
+            const a = (i + 0.3 * Math.sin(i * 2.1)) / 12 * Math.PI * 2;
+            K.curve(t => { const R = 2.0 + (1.25 - 2.0) * Math.pow(t, 0.8); return [RC + Math.cos(a) * rr(a, R), SY + 0.04 + (TOP - SY - 0.04) * t, Math.sin(a) * rr(a, R)]; }, 5);
+        }
+        //  29 bậc đá từ bờ lên đỉnh ghềnh: hai thành bậc, lan can, trụ lan can mỗi 4 bậc.
+        const u0 = RC - 1.2, u1 = -2.5, g1 = Math.max(K.gy(u1, -0.3), K.gy(u1, 0.3), SY + 0.1) + 0.02, N = 29;
+        const st = i => [u0 + (u1 - u0) * i / N, TOP + (g1 - TOP) * i / N];
+        K.coarse().col(AC.line);
+        for (const v of [-0.32, 0.32]) K.seg(u0, TOP, v, u1, g1, v);
+        K.fine().col(AC.detail, 0.8);
+        for (let i = 1; i < N; i++) { const [u, y] = st(i); K.seg(u, y, -0.3, u, y, 0.3); }
+        for (const v of [-0.34, 0.34]) {
+            K.seg(u0, TOP + 0.3, v, u1, g1 + 0.3, v);
+            for (let i = 0; i <= N; i += 4) { const [u, y] = st(i); K.seg(u, y, v, u, y + 0.3, v); }
+        }
+        //  Cổng nhỏ đầu bậc.
+        K.coarse().col(AC.line);
+        for (const v of [-0.38, 0.38]) K.seg(u0 + 0.06, TOP, v, u0 + 0.06, TOP + 0.55, v);
+        across(() => K.col(AC.roof).curvedRoof(0, -(u0 + 0.06), 1.0, 0.36, TOP + 0.55, 0.2, 0.1));
+        //  Miếu: thân, hàng cột hiên, cửa nhìn ra biển, mái hai tầng nóc ngang.
+        const tu = RC - 0.1;
+        K.coarse().col(AC.line).box(tu, 0, 0.85, 1.1, TOP, 0.55);
+        K.fine().col(AC.detail, 0.85);
+        for (const v of [-0.52, -0.17, 0.17, 0.52]) K.seg(tu + 0.55, TOP, v, tu + 0.55, TOP + 0.55, v);
+        K.seg(tu + 0.43, TOP, -0.16, tu + 0.43, TOP + 0.38, -0.16).seg(tu + 0.43, TOP + 0.38, -0.16, tu + 0.43, TOP + 0.38, 0.16).seg(tu + 0.43, TOP + 0.38, 0.16, tu + 0.43, TOP, 0.16);
+        across(() => {
+            K.coarse().col(AC.roof).curvedRoof(0, -tu, 1.5, 1.2, TOP + 0.55, 0.3, 0.16).curvedRoof(0, -tu, 1.0, 0.68, TOP + 0.9, 0.28, 0.12);
+            K.fine().col(AC.warm, 0.9).vring(0, TOP + 1.28, -tu, 0.08, 10);        // lưỡng long chầu nguyệt: mặt nguyệt
+        });
+        //  Hải đăng Dương Đông ở mép đá phía biển + tia chớp Fl(3) 9 s.
+        const [lu, ly, lv] = lightTower(K, RC + 0.85, -0.55, TOP - 0.02, 2.0);
+        const NR = 12, P = linePool(NR, () => rgba(AC.warm, 0));
+        for (let i = 0; i < NR; i++) {
+            const a = i / NR * Math.PI * 2, r0 = 0.24, r1 = i % 2 ? 0.75 : 1.15;
+            P.arr.set([K.wx(lu + Math.cos(a) * r0, lv + Math.sin(a) * r0), K.wy(ly), K.wz(lu + Math.cos(a) * r0, lv + Math.sin(a) * r0),
+                K.wx(lu + Math.cos(a) * r1, lv + Math.sin(a) * r1), K.wy(ly), K.wz(lu + Math.cos(a) * r1, lv + Math.sin(a) * r1)], i * 6);
+        }
+        P.mesh.geometry.attributes.position.needsUpdate = true;
+        const ca = P.mesh.geometry.attributes.rgba;
+        A.group.add(P.mesh);
+        A.upd.push(tt => {
+            //  Ba chớp 0,5 s, cách nhau 1,5 s, rồi tối tới hết chu kỳ 9 s.
+            const ph = tt % 9, k = ph < 4 && ph % 1.5 < 0.5 ? Math.sin(ph % 1.5 / 0.5 * Math.PI) : 0;
+            for (let i = 0; i < NR; i++) P.col[i * 8 + 3] = P.col[i * 8 + 7] = Math.round(255 * k * (i % 2 ? 0.7 : 1));
+            ca.needsUpdate = true;
+        });
+        //  Dinh Bà Thủy Long Thánh Mẫu trên bờ + cổng tam quan nhỏ, đúng vị trí OSM;
+        //  miếu quay mặt về cổng. Khoảng sân giãn ×1,7 cho khớp cỡ ký hiệu. Khung
+        //  `face`: x chạy dọc mặt tiền, mặt trước ở phía −z.
+        const [bu, bv] = loc(...DC_BA), [gu0, gv0] = loc(...DC_BA_GATE), fa = Math.atan2(gv0 - bv, gu0 - bu);
+        const face = (u, v, fn) => { const x = K.wx(u, v), z = K.wz(u, v); K.frame(x, 0, z, yaw + fa + Math.PI / 2); fn(); home(); };
+        face(bu, bv, () => {
+            const g = Math.max(K.gy(-0.5, 0), K.gy(0.5, 0), K.gy(0, 0));
+            K.coarse().col(AC.line).box(0, 0, 1.1, 0.8, g, 0.5);
+            K.col(AC.roof).curvedRoof(0, 0, 1.7, 1.25, g + 0.5, 0.28, 0.15).curvedRoof(0, 0, 1.1, 0.7, g + 0.82, 0.26, 0.12);
+        });
+        face(bu + (gu0 - bu) * 1.7, bv + (gv0 - bv) * 1.7, () => {
+            const g = K.gy(0, 0);
+            K.coarse().col(AC.line);
+            for (const d of [-0.55, -0.2, 0.2, 0.55]) K.seg(d, g, 0, d, g + (Math.abs(d) < 0.3 ? 0.62 : 0.48), 0);
+            K.col(AC.roof).curvedRoof(0, 0, 0.62, 0.3, g + 0.62, 0.16, 0.08).curvedRoof(-0.42, 0, 0.42, 0.26, g + 0.48, 0.12, 0.06).curvedRoof(0.42, 0, 0.42, 0.26, g + 0.48, 0.12, 0.06);
+        });
+        //  Kè chắn sóng đá hộc: đường viền thật + vạch đá, đèn nhỏ ở đầu kè.
+        const ke = DC_KE.map(p => loc(...p)), yk = SY + 0.28;
+        K.coarse().col(AC.line).poly(ke.map(([u, v]) => [u, yk, v]), true);
+        K.fine().col(AC.detail, 0.7);
+        for (let i = 0; i < ke.length - 1; i++) {
+            const [ua, va] = ke[i], [ub, vb] = ke[i + 1], L = Math.hypot(ub - ua, vb - va);
+            for (let d = 0.3; d < L; d += 0.35) { const f = d / L, u = ua + (ub - ua) * f, v = va + (vb - va) * f; K.seg(u, yk, v, u, SY + 0.02, v); }
+        }
+        const [ku, kv] = loc(...DC_KE_LIGHT);
+        K.coarse().col(AC.line).seg(ku, yk, kv, ku, yk + 0.95, kv).ell(ku, yk + 0.95, kv, 0.12, 0.12, 8);
+        K.fine().col(AC.warm).ell(ku, yk + 1.05, kv, 0.08, 0.08, 8);
+    }
+
+    /*  THIỀN VIỆN TRÚC LÂM HỘ QUỐC — Bãi Vòng, bờ đông (khởi công 2011, khánh thành
+        cuối 2012), "tựa sơn hướng hải". Theo đúng trình tự vào chùa: tượng Quan Âm
+        lộ thiên cao hơn 30 m trước cổng; cổng tam quan ba lối, mái cong chồng tầng;
+        70 bậc đá có đôi rồng chạy dọc thành bậc; sân Thiên Tỉnh với tượng Phật dưới
+        cây bồ đề; lầu chuông – lầu trống hai bên sân; điện Tam Bảo mái hai tầng; nhà
+        Tổ phía sau; hồ sen có thuỷ đình và cầu; điện Quốc Mẫu, Địa Tạng, Quan Âm.
+        Vị trí từng hạng mục lấy từ OSM rồi giãn ×2,6 quanh cổng (khuôn viên thật chỉ
+        ~300 m); trục chùa là hướng điện chính → cổng, đúng hướng ra biển. Tượng Quan
+        Âm lớn chưa có toạ độ trong dữ liệu — đặt trước cổng theo mô tả lối vào. */
+    const HQ = {
+        hall: [104.02812, 10.11050], to: [104.02789, 10.11066], bell: [104.02822, 10.11025], drum: [104.02840, 10.11058],
+        gate: [104.02889, 10.11010], pond: [104.02898, 10.11072], diaTang: [104.02920, 10.11089],
+        quocMau: [104.02822, 10.10990], quanAm: [104.02786, 10.11009]
+    };
+    function hoQuoc(K) {
+        const W = {};
+        for (const k in HQ) W[k] = lonLatToPx(...HQ[k]);
+        const o = { px: W.gate[0], py: W.gate[1] }, yaw = Math.atan2(o.py - W.hall[1], o.px - W.hall[0]);
+        const cy = Math.cos(yaw), sy = Math.sin(yaw), KS = 2.6, L = {};
+        for (const k in W) { const dx = W[k][0] - o.px, dz = W[k][1] - o.py; L[k] = [(dx * cy + dz * sy) * KS, (-dx * sy + dz * cy) * KS]; }
+        const okAt = (u, v) => { const [x, y] = localPx(o, yaw, u, v); return isLand(x, y); };
+        const home = () => K.frame(o.px - CX, 0, o.py - CZ, yaw);
+        const across = fn => { K.frame(o.px - CX, 0, o.py - CZ, yaw + Math.PI / 2); fn(); home(); };
+        //  Mái nóc ngang mặt tiền tại (u, v): rộng w theo v, sâu d theo u.
+        const roofX = (u, v, w, d, y, h, lift) => across(() => K.curvedRoof(v, -u, w, d, y, h, lift));
+        home();
+        const gG = Math.max(K.gy(0, -1.2), K.gy(0, 1.2), K.gy(0, 0)), hu = L.hall[0];
+        const uF = Math.max(L.bell[0], L.drum[0]) + 1.0;                        // mép sân trên, đầu dốc bậc
+        const yT = Math.max(gG + 1.0, K.gy(hu, 0), K.gy(hu, -1.4), K.gy(hu, 1.4), K.gy(uF, 0)) + 0.02;
+        //  Cổng tam quan: gian giữa cao hai tầng mái, hai gian bên một tầng.
+        K.coarse().col(AC.line);
+        for (const v of [-0.5, 0.5]) for (const u of [-0.3, 0.3]) K.seg(u, gG, v, u, gG + 1.25, v);
+        for (const v of [-1.2, 1.2]) for (const u of [-0.25, 0.25]) K.seg(u, gG, v, u, gG + 0.9, v);
+        K.fine().col(AC.detail, 0.8).rect(-0.3, -0.5, 0.3, 0.5, gG + 1.0).rect(-0.25, -1.2, 0.25, -0.5, gG + 0.7).rect(-0.25, 0.5, 0.25, 1.2, gG + 0.7);
+        K.coarse().col(AC.roof);
+        roofX(0, 0, 1.45, 0.95, gG + 1.25, 0.24, 0.14); roofX(0, 0, 1.05, 0.7, gG + 1.55, 0.3, 0.13);
+        roofX(0, -0.85, 0.95, 0.8, gG + 0.9, 0.2, 0.1); roofX(0, 0.85, 0.95, 0.8, gG + 0.9, 0.2, 0.1);
+        //  70 bậc đá: thành bậc, mặt bậc (vẽ cách một), đôi rồng uốn khúc dọc hai bên.
+        const s0 = -0.45, sAt = t => [s0 + (uF - s0) * t, gG + (yT - gG) * t];
+        K.coarse().col(AC.line);
+        for (const v of [-0.55, 0.55]) K.seg(s0, gG, v, uF, yT, v);
+        K.fine().col(AC.detail, 0.75);
+        for (let i = 1; i < 35; i++) { const [u, y] = sAt(i / 35); K.seg(u, y, -0.53, u, y, 0.53); }
+        for (const sv of [-1, 1]) {
+            const v = sv * 0.78;
+            K.coarse().col(AC.warm, 0.9).curve(t => { const [u, y] = sAt(t); return [u, y + 0.3 + 0.1 * Math.sin(t * Math.PI * 9), v]; }, 72);
+            K.fine().curve(t => { const [u, y] = sAt(t); return [u, y + 0.16 + 0.1 * Math.sin(t * Math.PI * 9 - 0.6), v]; }, 72)
+                .vring(s0 + 0.15, gG + 0.48, v, 0.17, 10).seg(s0 - 0.02, gG + 0.48, v, s0 - 0.2, gG + 0.38, v);      // đầu rồng cuộn
+        }
+        //  Tường kè sân trên: mép trên, chân tường bám đất, hai hàng mạch đá chỉ vẽ
+        //  ở phần tường nhô trên mặt đất; trụ ở hai đầu và hai bên đầu bậc.
+        K.coarse().col(AC.line).seg(uF, yT, -3.0, uF, yT, -0.8).seg(uF, yT, 0.8, uF, yT, 3.0);
+        K.fine().col(AC.detail, 0.6);
+        for (const sv of [-1, 1]) {
+            const vA = sv * 0.8, vB = sv * 3.0, gAt = v => Math.min(yT, K.gy(uF + 0.05, v));
+            K.curve(t => { const v = vA + (vB - vA) * t; return [uF, gAt(v), v]; }, 12);
+            for (const v of [vA, vB]) K.seg(uF, gAt(v), v, uF, yT, v);
+            for (const f of [0.33, 0.66]) for (let i = 0; i < 11; i++) {
+                const v0 = vA + (vB - vA) * i / 11, v1 = vA + (vB - vA) * (i + 1) / 11, y = yT - (yT - gG) * f;
+                if (y > gAt(v0) + 0.05 && y > gAt(v1) + 0.05) K.seg(uF, y, v0, uF, y, v1);
+            }
+        }
+        K.rect(hu + 1.15, -2.9, uF, 2.9, yT);
+        //  Tượng Phật Thích Ca ngọc cẩm thạch dưới cây bồ đề, góc sân.
+        const bu = uF - 0.75, bv = 2.4;
+        K.coarse().col(AC.trunk).seg(bu, yT, bv, bu, yT + 0.75, bv);
+        K.col(AC.leaf).ell(bu, yT + 0.95, bv, 0.55, 0.55, 14).curve(t => { const a = t * Math.PI * 2; return [bu + Math.cos(a) * 0.55, yT + 0.95 + Math.sin(a) * 0.32, bv]; }, 14);
+        K.fine().col(AC.detail).rect(bu + 0.25, bv - 0.16, bu + 0.55, bv + 0.16, yT + 0.1).curve(t => { const a = t * Math.PI; return [bu + 0.4, yT + 0.1 + Math.sin(a) * 0.3, bv - 0.14 * Math.cos(a)]; }, 8)
+            .vring(bu + 0.4, yT + 0.48, bv, 0.07, 8);
+        //  Lầu chuông, lầu trống: hai tầng mái, chuông đồng / trống treo giữa.
+        const tower = (u, v, bell) => {
+            if (!okAt(u, v)) return;
+            const g = Math.max(yT, K.gy(u, v)), w = 0.7, h = 1.0;
+            K.coarse().col(AC.line);
+            for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.seg(u + a * w / 2, g, v + b * w / 2, u + a * w / 2, g + h, v + b * w / 2);
+            K.fine().col(AC.detail, 0.8).rect(u - w / 2, v - w / 2, u + w / 2, v + w / 2, g + h * 0.45);
+            K.coarse().col(AC.roof).curvedRoof(u, v, w + 0.4, w + 0.4, g + h, 0.24, 0.14).curvedRoof(u, v, w * 0.8, w * 0.8, g + h + 0.32, 0.3, 0.12);
+            K.fine().col(AC.warm);
+            if (bell) K.poly([[u - 0.15, g + 0.5, v], [u - 0.12, g + 0.56, v], [u - 0.09, g + 0.78, v], [u - 0.04, g + 0.84, v], [u + 0.04, g + 0.84, v], [u + 0.09, g + 0.78, v], [u + 0.12, g + 0.56, v], [u + 0.15, g + 0.5, v]], true).seg(u, g + 0.84, v, u, g + h, v);
+            else K.vring(u, g + 0.7, v, 0.2, 14).vring(u, g + 0.7, v + 0.12, 0.2, 14);
+        };
+        //  Đẩy hai lầu ra phía sân một chút: điện chính vẽ cỡ ký hiệu nên lớn hơn tỉ lệ.
+        tower(L.bell[0] + 0.25, L.bell[1], true);
+        tower(L.drum[0] + 0.25, L.drum[1], false);
+        //  Điện Tam Bảo: nền cao, hàng cột hiên gỗ lim, cửa bức bàn, mái hai tầng,
+        //  cổ diêm giữa hai tầng mái.
+        const hy = yT + 0.15;
+        K.coarse().col(AC.line).rect(hu - 1.1, -1.6, hu + 1.1, 1.6, hy).box(hu - 0.1, 0, 1.5, 2.6, hy, 0.9);
+        K.fine().col(AC.detail, 0.75);
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.seg(hu + a * 1.1, yT, b * 1.6, hu + a * 1.1, hy, b * 1.6);
+        for (let i = 0; i < 4; i++) K.seg(hu + 1.1 + i * 0.12, hy - 0.04 * (i + 1), -0.6, hu + 1.1 + i * 0.12, hy - 0.04 * (i + 1), 0.6);   // bậc lên điện
+        for (let v = -1.2; v <= 1.21; v += 0.4) K.seg(hu + 0.65, hy, v, hu + 0.65, hy + 0.75, v);
+        K.seg(hu + 0.65, hy + 0.75, -1.2, hu + 0.65, hy + 0.75, 1.2);
+        K.coarse().col(AC.line);
+        for (let i = 0; i < 6; i++) { const v = -1.25 + i * 0.5; K.seg(hu + 0.9, hy, v, hu + 0.9, hy + 0.9, v); }
+        K.col(AC.roof);
+        roofX(hu, 0, 3.4, 2.3, hy + 0.9, 0.4, 0.24);
+        K.fine().col(AC.line, 0.8);
+        across(() => K.box(0, -hu, 1.9, 0.9, hy + 1.3, 0.2));
+        K.coarse().col(AC.roof);
+        roofX(hu, 0, 2.4, 1.4, hy + 1.5, 0.46, 0.22);
+        K.fine().col(AC.warm, 0.9);
+        across(() => {
+            K.vring(0, hy + 2.1, -hu, 0.13, 12);                                  // lưỡng long chầu nguyệt
+            for (const sv of [-1, 1]) K.curve(t => [sv * (0.25 + 0.45 * t), hy + 1.98 + 0.08 * Math.sin(t * Math.PI * 3), -hu], 10);
+        });
+        //  Nhà Tổ phía sau điện chính.
+        const [tu, tv] = L.to;
+        if (okAt(tu, tv)) {
+            const g = Math.max(yT, K.gy(tu, tv), K.gy(tu - 0.6, tv));
+            K.coarse().col(AC.line).box(tu, tv, 1.2, 2.0, g, 0.7);
+            K.col(AC.roof); roofX(tu, tv, 2.5, 1.6, g + 0.7, 0.38, 0.18);
+        }
+        //  Các điện phụ: Quốc Mẫu, Quan Âm, Địa Tạng — nóc ngang, một tầng mái.
+        for (const k of ['quocMau', 'quanAm', 'diaTang']) {
+            const [u, v] = L[k];
+            if (!okAt(u, v)) continue;
+            const g = Math.max(K.gy(u - 0.5, v - 0.5), K.gy(u + 0.5, v + 0.5), K.gy(u, v));
+            K.coarse().col(AC.line).box(u, v, 1.0, 1.3, g, 0.6);
+            K.col(AC.roof); roofX(u, v, 1.9, 1.4, g + 0.6, 0.34, 0.18);
+        }
+        //  Hồ sen: thuỷ đình trên đảo nhỏ, cầu cong nối bờ.
+        const [pu, pv] = L.pond;
+        if (okAt(pu, pv)) {
+            const g = K.gy(pu, pv) + 0.06;
+            K.coarse().col(AC.water).ell(pu, g, pv, 1.25, 0.95, 28);
+            K.fine().col(AC.water, 0.6).ell(pu, g, pv, 0.38, 0.38, 14);
+            K.col(AC.leaf, 0.85);
+            for (const [a, r] of [[0.6, 0.85], [2.0, 0.9], [3.4, 0.8], [4.6, 0.95], [5.6, 0.7]]) K.ell(pu + Math.cos(a) * r, g + 0.01, pv + Math.sin(a) * r * 0.75, 0.12, 0.12, 7);
+            K.coarse().col(AC.line);
+            for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.seg(pu + a * 0.2, g, pv + b * 0.2, pu + a * 0.2, g + 0.45, pv + b * 0.2);
+            K.col(AC.roof).curvedRoof(pu, pv, 0.65, 0.65, g + 0.45, 0.28, 0.12);
+            K.fine().col(AC.detail, 0.85);
+            for (const d of [-0.12, 0.12]) K.curve(t => [pu + 0.38 + 0.9 * t, g + 0.06 + 0.22 * Math.sin(Math.PI * t), pv + d], 8);
+        }
+        //  Tượng Quan Âm lộ thiên trước cổng: bệ sen + hai hình bóng vuông góc (chính
+        //  diện, mặt bên) để nhìn hướng nào cũng ra dáng tượng; hào quang sau đầu.
+        let qa = null;
+        for (const [u, v] of [[1.5, -2.3], [1.5, 2.3], [1.0, -3.2]]) if (okAt(u, v) && okAt(u + 0.5, v)) { qa = [u, v]; break; }
+        if (qa) {
+            const [u, v] = qa, g = Math.max(K.gy(u, v), K.gy(u + 0.4, v), K.gy(u - 0.4, v)), H = 2.9, sc = H / 2.1;
+            K.coarse().col(AC.detail).ell(u, g, v, 0.55, 0.55, 16).ell(u, g + 0.24, v, 0.46, 0.46, 16);
+            K.fine().col(AC.detail, 0.8);
+            for (let i = 0; i < 12; i++) {                                     // cánh sen
+                const a = i / 12 * Math.PI * 2;
+                K.curve(t => { const r = 0.46 + 0.14 * Math.sin(t * Math.PI); return [u + Math.cos(a) * r, g + 0.24 + t * 0.22, v + Math.sin(a) * r]; }, 4);
+            }
+            const y0 = g + 0.46, prof = [[0.27, 0], [0.24, 0.35], [0.2, 0.9], [0.22, 1.35], [0.25, 1.6], [0.17, 1.72], [0.07, 1.8]];
+            const sil = side => K.poly(prof.map(([w, y]) => [-w, y]).concat(prof.slice().reverse().map(([w, y]) => [w, y]))
+                .map(([w, y]) => { const [du, dv] = side(w * sc); return [u + du, y0 + y * sc, v + dv]; }), true);
+            K.coarse().col(AC.detail);
+            sil(w => [0, w]); sil(w => [w * 0.7, 0]);
+            const yh = y0 + 1.92 * sc;
+            K.curve(t => { const a = t * Math.PI * 2; return [u, yh + Math.sin(a) * 0.12 * sc, v + Math.cos(a) * 0.1 * sc]; }, 12);
+            K.fine().col(AC.warm, 0.85).curve(t => { const a = t * Math.PI * 2; return [u - 0.08, yh + Math.sin(a) * 0.28 * sc, v + Math.cos(a) * 0.28 * sc]; }, 20);
+            K.col(AC.detail, 0.6);
+            for (const w of [-0.09, 0.09]) K.seg(u, y0 + 0.06 * sc, v + w * sc, u, y0 + 1.45 * sc, v + w * 0.7 * sc);
+            K.seg(u + 0.05, y0 + 1.25 * sc, v - 0.2 * sc, u + 0.05, y0 + 1.25 * sc, v + 0.2 * sc);                 // tay áo ngang ngực
+        }
+    }
+
+    /*  CHỢ ĐÊM DINH CẬU — phố chợ chạy theo đúng trục dải chợ trong OSM (~100 m,
+        phóng ~1,5 lần — dài hơn nữa là cắt ngang đường lớn phía nam): hai dãy sạp
+        mái bạt màu quay vào lối giữa, dây đèn giăng
+        chữ chi qua lối — bóng đèn là bể nét nhấp nháy lệch pha, cổng chợ có bảng tên
+        uốn vòm và đèn lồng đỏ ở đầu phố phía bắc. */
+    const NM_AXIS = [[103.96031, 10.21592], [103.96083, 10.21667]];
+    function nightMarket(K, A) {
+        const [a, b] = NM_AXIS.map(p => lonLatToPx(...p)), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const HL = 2.0, VS = 0.95, tint = [AC.roof, AC.warm, AC.red, AC.detail];
+        let o = { px: (a[0] + b[0]) / 2, py: (a[1] + b[1]) / 2 };
+        //  Phóng cỡ ký hiệu thì đầu phố chợ chạm đường lớn: trượt cả phố dọc trục tới
+        //  chỗ gần nhất (±2) mà không sạp, không cổng nào nằm trên lòng đường.
+        const clear = sh => {
+            for (let u = -HL - 0.4; u <= HL + 0.75; u += 0.25) for (const v of [-1.3, 0, 1.3]) {
+                const [x, y] = localPx(o, yaw, u + sh, v);
+                if (roadNear(x, y).d < 0.1) return false;
+            }
+            return true;
+        };
+        let sh = 0;
+        if (!clear(0)) for (let k = 1; k <= 20 && !sh; k++) sh = clear(k / 10) ? k / 10 : clear(-k / 10) ? -k / 10 : 0;
+        o = { px: o.px + Math.cos(yaw) * sh, py: o.py + Math.sin(yaw) * sh };
+        const okAt = (u, v) => { const [x, y] = localPx(o, yaw, u, v); return isLand(x, y); };
+        K.frame(o.px - CX, 0, o.py - CZ, yaw);
+        let n = 0;
+        for (let u = -HL + 0.4; u <= HL - 0.35; u += 0.8) for (const sv of [-1, 1]) {
+            const v = sv * VS;
+            if (!okAt(u, v)) continue;
+            const g = K.gy(u, v), f = v - sv * 0.29;
+            K.fine().col(AC.detail, 0.75);
+            for (const [du, dv] of [[-0.33, -0.29], [0.33, -0.29], [0.33, 0.29], [-0.33, 0.29]]) K.seg(u + du, g, v + dv, u + du, g + 0.5, v + dv);
+            K.seg(u - 0.33, g + 0.3, f, u + 0.33, g + 0.3, f).seg(u - 0.33, g + 0.3, f, u - 0.33, g + 0.3, f + sv * 0.25).seg(u + 0.33, g + 0.3, f, u + 0.33, g + 0.3, f + sv * 0.25);
+            K.coarse().col(tint[n++ % 4], 0.95).gable(u, v, 0.74, 0.66, g + 0.5, 0.22, 0.05);
+        }
+        //  Dây đèn chữ chi: dây là nét tĩnh, bóng đèn là bể nét.
+        const BULB = [], gL = K.gy(0, 0);
+        K.fine().col(AC.warm, 0.45);
+        for (let u = -HL; u < HL - 0.1; u += 0.8) {
+            const p = t => [u + 0.4 * t, gL + 0.9 - 0.16 * Math.sin(Math.PI * t), -VS + 2 * VS * t];
+            K.curve(p, 8);
+            for (const t of [0.12, 0.31, 0.5, 0.69, 0.88]) BULB.push(p(t));
+        }
+        const P = linePool(BULB.length * 2, () => rgba(AC.warm, 0.9));
+        BULB.forEach(([u, y, v], i) => {
+            const x = K.wx(u, v), z = K.wz(u, v), wy = K.wy(y);
+            P.arr.set([x - 0.05, wy, z, x + 0.05, wy, z, x, wy - 0.05, z, x, wy + 0.05, z], i * 12);
+        });
+        P.mesh.geometry.attributes.position.needsUpdate = true;
+        const ca = P.mesh.geometry.attributes.rgba;
+        A.group.add(P.mesh);
+        A.upd.push(tt => {
+            for (let i = 0; i < BULB.length; i++) {
+                const al = Math.round(255 * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tt * 2.6 + i * 1.7))));
+                const o8 = i * 16;
+                P.col[o8 + 3] = P.col[o8 + 7] = P.col[o8 + 11] = P.col[o8 + 15] = al;
+            }
+            ca.needsUpdate = true;
+        });
+        //  Cổng chợ đầu phố phía bắc: hai trụ, bảng tên uốn vòm, đèn lồng.
+        const gu = HL + 0.35, gg = Math.max(K.gy(gu, -1.3), K.gy(gu, 1.3));
+        K.coarse().col(AC.line);
+        for (const v of [-1.3, 1.3]) K.seg(gu, gg, v, gu, gg + 1.35, v);
+        K.seg(gu, gg + 1.0, -1.3, gu, gg + 1.0, 1.3).curve(t => [gu, gg + 1.35 + 0.28 * Math.sin(Math.PI * t), -1.3 + 2.6 * t], 16);
+        K.fine().col(AC.detail, 0.8).curve(t => [gu, gg + 1.2 + 0.22 * Math.sin(Math.PI * t), -1.15 + 2.3 * t], 14);
+        K.col(AC.red);
+        for (const v of [-0.85, -0.3, 0.3, 0.85]) {
+            K.seg(gu, gg + 1.0, v, gu, gg + 0.93, v);
+            K.curve(t => { const a = t * Math.PI * 2; return [gu, gg + 0.8 + Math.sin(a) * 0.12, v + Math.cos(a) * 0.09]; }, 10);
+        }
+    }
+
+    /*  NHÀ THÙNG NƯỚC MẮM KHẢI HOÀN — xưởng mái tôn hai mái trên cột, bên trong hai
+        dãy thùng gỗ ủ chượp (thùng cao 2–4 m, ủ cá cơm với muối ít nhất 12 tháng):
+        mỗi thùng có đai, nắp; vài thùng nữa ngoài sân. */
+    function fishSauce(K, s) {
+        const LU = 5.6, LV = 2.8, H = 1.25;
+        //  Xưởng dọc theo đường, lùi vào lề; +1,3 ở đầu xưởng cho dãy thùng ngoài sân.
+        const o = besideRoad(s.px, s.py, LU / 2 + 1.3, LV / 2 + 0.2), yaw = o.yaw;
+        const okAt = (u, v) => { const [x, y] = localPx(o, yaw, u, v); return isLand(x, y); };
+        K.frame(o.px - CX, footY(o.px, o.py, 3), o.py - CZ, yaw);
+        K.coarse().col(AC.line);
+        for (let i = 0; i <= 6; i++) { const u = -LU / 2 + i * LU / 6; for (const v of [-LV / 2, LV / 2]) K.seg(u, 0, v, u, H, v); }
+        K.rect(-LU / 2, -LV / 2, LU / 2, LV / 2, H).gable(0, 0, LU, LV, H, 0.65, 0.18);
+        K.fine().col(AC.detail, 0.55);
+        for (let u = -LU / 2 - 0.1; u <= LU / 2 + 0.11; u += 0.28)              // tôn sóng
+            for (const sv of [-1, 1]) K.seg(u, H, sv * (LV / 2 + 0.18), u, H + 0.65, 0);
+        const barrel = (u, v, r, h) => {
+            K.coarse().col(AC.trunk).cyl(u, v, r, 0, h, 14, 4);
+            K.fine().col(AC.detail, 0.75).ell(u, h * 0.25, v, r * 1.03, r * 1.03, 14).ell(u, h * 0.6, v, r * 1.03, r * 1.03, 14).ell(u, h + 0.05, v, r * 0.85, r * 0.85, 12);
+            K.seg(u - r * 0.5, h + 0.05, v, u + r * 0.5, h + 0.05, v);
+        };
+        for (let i = 0; i < 5; i++) for (const v of [-0.62, 0.62]) barrel(-2.2 + i * 1.1, v, 0.44, 0.95);
+        for (const v of [-0.9, 0, 0.9]) if (okAt(LU / 2 + 0.9, v)) barrel(LU / 2 + 0.9, v, 0.36, 0.8);
+        K.fine().col(AC.detail, 0.8);                                             // thang lên miệng thùng
+        for (const sv of [-1, 1]) K.seg(-2.2 + 0.5, 0, sv * 0.1, -2.2 + 0.5, 1.15, sv * 0.1);
+        for (let y = 0.2; y < 1.1; y += 0.2) K.seg(-1.7, y, -0.1, -1.7, y, 0.1);
+    }
+
+    /*  VƯỜN TIÊU NGỌC HÀ — hàng trụ tiêu bám đất, dây tiêu leo xoắn quanh trụ, tán
+        lá trên đỉnh, chùm hạt chín đỏ; nhà vườn kiêm quầy bán, nong phơi tiêu. */
+    function pepperFarm(K, s) {
+        const o = besideRoad(s.px, s.py, 3.6, 2.0), yaw = o.yaw;
+        const okAt = (u, v) => { const [x, y] = localPx(o, yaw, u, v); return isLand(x, y); };
+        K.frame(o.px - CX, 0, o.py - CZ, yaw);
+        for (let i = 0; i < 8; i++) for (let j = 0; j < 7; j++) {
+            const u = -3.4 + i * 0.6, v = (j - 3) * 0.6;
+            if (!okAt(u, v)) continue;
+            const g = K.gy(u, v), h = 0.85;
+            K.coarse().col(AC.trunk).seg(u, g, v, u, g + h, v);
+            K.col(AC.leaf).ell(u, g + h + 0.02, v, 0.17, 0.17, 7);
+            K.fine().col(AC.leaf, 0.8).curve(t => { const a = t * Math.PI * 6 + i + j; return [u + Math.cos(a) * 0.11, g + 0.08 + t * (h - 0.1), v + Math.sin(a) * 0.11]; }, 18);
+            if ((i * 3 + j) % 4 === 0) K.col(AC.red).seg(u + 0.1, g + h * 0.62, v - 0.05, u + 0.13, g + h * 0.48, v + 0.04).seg(u - 0.11, g + h * 0.4, v + 0.06, u - 0.13, g + h * 0.28, v - 0.03);
+        }
+        const hu = 1.9;
+        if (okAt(hu, 0)) {
+            const g = Math.max(K.gy(hu, -0.8), K.gy(hu, 0.8), K.gy(hu, 0));
+            K.coarse().col(AC.line).box(hu, 0, 1.0, 1.7, g, 0.6).col(AC.roof).hip(hu, 0, 1.0, 1.7, g + 0.6, 0.4, 0.18);
+            K.fine().col(AC.detail, 0.8).seg(hu + 0.5, g, -0.2, hu + 0.5, g + 0.42, -0.2).seg(hu + 0.5, g + 0.42, -0.2, hu + 0.5, g + 0.42, 0.2).seg(hu + 0.5, g + 0.42, 0.2, hu + 0.5, g, 0.2);
+            K.col(AC.warm, 0.85);
+            for (const v of [-1.5, -0.9, 0.9, 1.5]) if (okAt(hu + 1.1, v)) K.ell(hu + 1.1, K.gy(hu + 1.1, v) + 0.05, v, 0.25, 0.25, 12);   // nong phơi tiêu
+        }
+    }
+
+    /*  SÂN GOLF VINPEARL PHÚ QUỐC (27 hố, Bãi Dài) — ĐÚNG TỈ LỆ, trong đúng đường
+        biên OSM. Bố cục hố là phỏng dựng: chia sân thành các làn song song theo trục
+        dài, rải đủ 27 hố đi ziczac qua các làn như một lộ trình golf thật — tee, đường
+        lăn có hố ngoặt, green với cờ, bẫy cát, vài hồ nước, đường xe điện; nhà câu lạc
+        bộ ở góc sân gần VinWonders. */
+    const GOLF_RING = [[103.85427, 10.34392], [103.85394, 10.34602], [103.85417, 10.34672], [103.85353, 10.34929], [103.85225, 10.35284],
+        [103.85132, 10.35464], [103.85034, 10.35614], [103.85013, 10.35705], [103.84978, 10.35704], [103.84918, 10.3568], [103.84853, 10.35659],
+        [103.84803, 10.35593], [103.84796, 10.35527], [103.8479, 10.35462], [103.84794, 10.35425], [103.84799, 10.3538], [103.84861, 10.35301],
+        [103.84887, 10.35256], [103.84891, 10.35168], [103.84911, 10.35054], [103.84994, 10.34929], [103.85057, 10.34906], [103.84997, 10.348],
+        [103.84992, 10.34767], [103.84997, 10.34734], [103.85025, 10.34673], [103.85115, 10.34541], [103.85114, 10.34485], [103.85075, 10.34354],
+        [103.85042, 10.3431], [103.85026, 10.34291], [103.85118, 10.34097], [103.85187, 10.3408], [103.85245, 10.34239], [103.85356, 10.34285],
+        [103.85363, 10.34358], [103.85409, 10.34362]];
+    function golfCourse(K) {
+        const ring = GOLF_RING.map(p => lonLatToPx(...p)), nR = ring.length;
+        const inside = (x, y) => {
+            let c = false;
+            for (let i = 0, j = nR - 1; i < nR; j = i++) {
+                const [xi, yi] = ring[i], [xj, yj] = ring[j];
+                if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+            }
+            return c;
+        };
+        //  Trục dài của sân (thành phần chính của các đỉnh biên): a dọc, b ngang.
+        let mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0;
+        for (const [x, y] of ring) { mx += x / nR; my += y / nR; }
+        for (const [x, y] of ring) { sxx += (x - mx) ** 2; syy += (y - my) ** 2; sxy += (x - mx) * (y - my); }
+        const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ca = Math.cos(th), sa = Math.sin(th);
+        const P = (a, b) => [mx + ca * a - sa * b, my + sa * a + ca * b];
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+        for (const [x, y] of ring) {
+            const a = (x - mx) * ca + (y - my) * sa, b = -(x - mx) * sa + (y - my) * ca;
+            a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
+        }
+        const ok = (a, b) => { const [x, y] = P(a, b); return inside(x, y) && isLand(x, y); };
+        //  Làn: mỗi làn lấy đoạn trong-sân dài nhất (đủ rộng cho đường lăn).
+        const lanes = [];
+        for (let b = b0 + 1.5; b <= b1 - 1.4; b += 3.0) {
+            let best = null, run = null;
+            for (let a = a0; a <= a1 + 1e-6; a += 0.25) {
+                if (ok(a, b) && ok(a, b - 0.7) && ok(a, b + 0.7)) { if (run) run[1] = a; else run = [a, a]; }
+                else if (run) { if (!best || run[1] - run[0] > best[1] - best[0]) best = run; run = null; }
+            }
+            if (run && (!best || run[1] - run[0] > best[1] - best[0])) best = run;
+            if (best && best[1] - best[0] > 5) lanes.push({ b, a0: best[0] + 0.4, a1: best[1] - 0.4 });
+        }
+        if (!lanes.length) return;
+        //  Chia đủ 27 hố theo độ dài làn (phần dư dồn cho làn thiếu/thừa nhiều nhất).
+        const total = lanes.reduce((t, l) => t + l.a1 - l.a0, 0);
+        for (const l of lanes) { l.f = (l.a1 - l.a0) * 27 / total; l.n = Math.max(1, Math.round(l.f)); }
+        for (let sum = lanes.reduce((t, l) => t + l.n, 0); sum !== 27;) {
+            const d = sum < 27 ? 1 : -1;
+            const l = lanes.filter(x => d > 0 || x.n > 1).sort((p, q) => d * ((q.f - q.n) - (p.f - p.n)))[0];
+            l.n += d; sum += d;
+        }
+        K.frame(0, 0, 0, 0);
+        const W = (a, b) => { const [x, y] = P(a, b); return [x - CX, y - CZ]; };
+        const G = (a, b) => { const [x, y] = P(a, b); return groundY(x, y); };
+        const blob = (a, b, ra, rb, wob, n, lift) => K.drape(t => { const q = t * Math.PI * 2, k = 1 + wob * Math.sin(2 * q + a); return W(a + Math.cos(q) * ra * k, b + Math.sin(q) * rb * k); }, n, lift);
+        let hole = 0, prev = null;
+        lanes.forEach((l, li) => {
+            const dir = li % 2 ? -1 : 1, len = (l.a1 - l.a0) / l.n;
+            for (let j = 0; j < l.n; j++, hole++) {
+                const s0 = dir > 0 ? l.a0 + j * len : l.a1 - j * len, s1 = s0 + dir * len, dog = (hole % 3 - 1) * 0.45;
+                const C = t => [s0 + (s1 - s0) * t, l.b + dog * Math.sin(Math.PI * t)];
+                const wAt = t => 0.5 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.16) / 0.66))), 0.4);
+                //  Đường lăn: vòng kín, hai mép nối nhau ở hai đầu thuôn.
+                K.coarse().col(AC.green, 0.85).drape(q => {
+                    const sd = q < 0.5 ? 1 : -1, t = q < 0.5 ? 0.16 + q * 1.32 : 0.82 - (q - 0.5) * 1.32, [a, b] = C(t);
+                    return W(a, b + sd * wAt(t));
+                }, 44, 0.05);
+                const [ag, bg] = C(0.93), [at, bt] = C(0.04);
+                blob(ag, bg, 0.42, 0.34, 0.08, 16, 0.06);                        // green
+                const [fx, fz] = W(ag, bg), gf = G(ag, bg);                      // cờ
+                K.coarse().col(AC.line).seg(fx, gf, fz, fx, gf + 0.9, fz);
+                K.col(AC.red).poly([[fx, gf + 0.9, fz], [fx + ca * dir * 0.35, gf + 0.81, fz + sa * dir * 0.35], [fx, gf + 0.72, fz]]);
+                K.fine().col(AC.detail, 0.8);
+                for (const e of [0, 0.35 * dir]) blob(at + e, bt, 0.16, 0.11, 0, 6, 0.05);   // tee
+                K.col(AC.warm, 0.9);
+                const sb = hole % 2 ? 1 : -1;
+                if (ok(ag - 0.25 * dir, bg + sb * 0.6)) blob(ag - 0.25 * dir, bg + sb * 0.6, 0.24, 0.15, 0.25, 12, 0.05);   // bẫy cát cạnh green
+                if (len > 6.5) { const [ab, bb] = C(0.6); if (ok(ab, bb - sb * 0.75)) blob(ab, bb - sb * 0.75, 0.3, 0.14, 0.2, 12, 0.05); }
+                if (hole % 7 === 3) {                                            // hồ nước
+                    const [aw, bw] = C(0.45), bw2 = bw + sb * 1.05;
+                    if (ok(aw, bw2)) { K.col(AC.water, 0.9); blob(aw, bw2, 0.7, 0.4, 0.12, 20, 0.04); }
+                }
+                if (prev) {                                                      // đường xe điện: green trước → tee này
+                    const [pa, pb] = prev;
+                    K.col(AC.detail, 0.5).dashed(0.22).drape(t => W(pa + (at - pa) * t, pb + (bt - pb) * t + 0.35 * Math.sin(Math.PI * t)), 10, 0.04).dashed(0);
+                }
+                prev = [ag, bg];
+            }
+        });
+        //  Biên sân: nét đứt bám đất theo đúng đường viền OSM.
+        K.fine().col(AC.detail, 0.5).dashed(0.35);
+        for (let i = 0; i < nR; i++) {
+            const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % nR], n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.8));
+            K.drape(t => [x0 + (x1 - x0) * t - CX, y0 + (y1 - y0) * t - CZ], n, 0.05);
+        }
+        K.dashed(0);
+        //  Nhà câu lạc bộ: điểm trong sân gần VinWonders nhất.
+        const [vx, vy] = lonLatToPx(103.85449, 10.33800);
+        let cb = null, cd = Infinity;
+        for (let a = a0; a <= a1; a += 0.5) for (let b = b0; b <= b1; b += 0.5) {
+            if (!ok(a, b) || !ok(a + 1.2, b) || !ok(a - 1.2, b)) continue;
+            const [x, y] = P(a, b), d = Math.hypot(x - vx, y - vy);
+            if (d < cd) { cd = d; cb = [x, y]; }
+        }
+        if (cb) {
+            K.frame(cb[0] - CX, footY(cb[0], cb[1], 2), cb[1] - CZ, th).coarse().col(AC.line).box(0, 0, 2.2, 1.3, 0, 0.6).col(AC.roof).hip(0, 0, 2.2, 1.3, 0.6, 0.5, 0.25);
+            K.fine().col(AC.detail, 0.8).mullions(0, 0, 2.2, 1.3, 0, 0.6, 0.36);
+        }
+    }
+
     /* ════════ GIAO THÔNG ════════ */
 
     /*  SÂN BAY QUỐC TẾ PHÚ QUỐC — dựng trong hệ toạ độ CỦA ĐƯỜNG BĂNG 10/28 lấy từ
@@ -3982,6 +4600,23 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
         });
     }
 
+    /*  HẢI ĐĂNG AN THỚI, HÒN DĂM — tháp đèn (xem lightTower) trên đúng vị trí OSM,
+        nhà trực đèn mái bốn mái cạnh chân tháp. Chưa tìm được đặc tính chớp của hai
+        đèn này nên KHÔNG cho nhấp nháy — chỉ đèn Dương Đông có nhịp lấy từ hải đồ. */
+    function lighthouse(K, lon, lat) {
+        const [px, py] = lonLatToPx(lon, lat), yaw = dirTo(px, py, false), o = { px, py };
+        K.frame(px - CX, footY(px, py, 1), py - CZ, yaw);
+        const [lu, ly, lv] = lightTower(K, 0, 0, 0, 2.4);
+        K.fine().col(AC.warm, 0.9).ell(lu, ly, lv, 0.36, 0.36, 12);
+        for (const [u, v] of [[-1.1, 0.7], [-1.1, -0.7], [0.9, 0.9]]) {
+            const [x, y] = localPx(o, yaw, u, v);
+            if (!isLand(x, y)) continue;
+            const g = Math.max(K.gy(u - 0.45, v - 0.35), K.gy(u + 0.45, v - 0.35), K.gy(u + 0.45, v + 0.35), K.gy(u - 0.45, v + 0.35));
+            K.coarse().col(AC.line).box(u, v, 0.9, 0.7, g, 0.42).col(AC.roof).hip(u, v, 0.9, 0.7, g + 0.42, 0.3, 0.1);
+            break;
+        }
+    }
+
     /* ════════ HẠ TẦNG ════════ */
 
     /*  ĐẬP HỒ DƯƠNG ĐÔNG & TRẠM BƠM — đập đất mặt cắt hình thang (đỉnh đập có
@@ -4242,6 +4877,12 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
         const st = at('Khu du lịch Suối Tranh'); if (st) waterfall(T.K, st);
         const ts = at('Tiên Sơn Đỉnh'); if (ts) viewpoint(T.K, ts);
         const ms = at('Bảo tàng Cội Nguồn'); if (ms) museum(T.K, ms);
+        const dc = at('Dinh Cậu'); if (dc) dinhCau(T.K, T, dc);
+        if (at('Thiền viện Trúc Lâm Hộ Quốc')) hoQuoc(T.K);
+        if (at('Chợ đêm Dinh Cậu')) nightMarket(T.K, T);
+        const fs = at('Nhà thùng nước mắm Khải Hoàn'); if (fs) fishSauce(T.K, fs);
+        const pf = at('Vườn tiêu Ngọc Hà'); if (pf) pepperFarm(T.K, pf);
+        if (at('Sân golf Vinpearl Phú Quốc')) golfCourse(T.K);
         _sd = 20260810;
         resort(T.K, 103.84897, 10.33447, 'resort');      // Bãi Dài — Vinpearl
         resort(T.K, 103.97370, 10.13802, 'long');        // Bãi Trường — Long Beach
@@ -4258,6 +4899,8 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
             ['Cảng cá Dương Đông', 'fish'], ['Cảng cá Hàm Ninh', 'fish']];
         for (const [n, kind] of portSites) { const p = at(n); if (p) port(G.K, p, kind); }
         cableCar(G.K, G);
+        lighthouse(G.K, 104.01204, 10.01184);            // Hải đăng An Thới
+        lighthouse(G.K, 104.03356, 10.00137);            // Hải đăng Hòn Dăm
         ferryTraffic(G);
         //  Hạ tầng
         const dam = at('Đập & trạm bơm nước thô Dương Đông'), lake = at('Hồ Dương Đông');
