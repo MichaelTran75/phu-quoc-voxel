@@ -2527,84 +2527,117 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
     }
 
     /* ── 5c · đường & tuyến phà ────────────────────────────────────────────
-       ĐƯỜNG LÀ DẢI TAM GIÁC, KHÔNG PHẢI ĐƯỜNG KẺ.
-       1) Bề dày. Cả WebGPU lẫn WebGL đều kẹp `linewidth` về đúng 1 pixel — muốn
-          nét dày thì buộc phải tự dựng dải hình.
-       2) Đứt đoạn. Đỉnh trong GeoJSON thưa, có đoạn dài hàng cây số, trong khi mặt
-          đất là bậc thang. Đoạn thẳng nối hai đỉnh xa nhau chui xuyên qua các bậc
-          ở giữa — nên chia nhỏ đoạn để nó bám theo bậc.
-       Bản trước: 6 đỉnh rời mỗi tứ giác, màu Float32 (12 B/đỉnh) và giữ thêm một
-       mảng cao độ để đặt lại khi đổi cạnh khối. Nay cạnh khối cố định nên cao độ
-       nướng thẳng vào vị trí; tứ giác dùng 4 đỉnh + chỉ số, màu 4 byte/đỉnh. */
+       ĐƯỜNG LÀ DẢI TAM GIÁC, KHÔNG PHẢI ĐƯỜNG KẺ — cả WebGPU lẫn WebGL đều kẹp
+       `linewidth` về đúng 1 pixel, muốn nét dày thì buộc phải tự dựng dải hình.
+
+       DẢI ĐƯỜNG NẰM SÁT NÓC KHỐI. Mặt đất là bậc thang: một tứ giác phẳng nối hai
+       đỉnh đường thì chỗ chui xuyên bậc, chỗ hổng chân. Bản trước né bằng cách
+       nhấc cả dải lên MỘT KHỐI + 0,34 — hết bị cắt nhưng nhìn nghiêng thì đường
+       lơ lửng đúng một bậc trên mặt đất. Nay mỗi đoạn đường được CẮT THEO LƯỚI Ô:
+       phần nằm trong ô nào thì đặt phẳng trên nóc cột của đúng ô đó (cách nóc
+       LIFT, đủ để không tranh độ sâu với mặt khối), và ở mép hai ô lệch nhau một
+       bậc thì thêm một VÁCH đứng nối hai mức — đường leo bậc thang cùng địa hình,
+       không còn khe hở nào. Ô không có cột (mặt biển) lấy mức một khối, như cột bờ.
+
+       Các hạng đường chồng lên nhau ở ngã ba cùng nằm một mặt phẳng; mỗi hạng
+       nhích cao thêm `z`·RANK để hạng lớn luôn đè hạng nhỏ, không nhấp nháy. */
     const ROAD_STYLE = {
-        runway: { w: 2.30, c: 0xE2D6C0 },   // đường băng — nét đậm nhất, đọc ra ngay
-        taxiway: { w: 1.05, c: 0xf2f0e8 },
-        primary: { w: 1.05, c: 0xE2D6C0 },
-        secondary: { w: 0.80, c: 0xfaf8f1 },
-        tertiary: { w: 0.62, c: 0xf2efe6 },
-        minor: { w: 0.42, c: 0xe9e6da },
-        cable: { w: 0.50, c: 0xe6dcef }
+        runway: { w: 2.30, c: 0xE2D6C0, z: 5 },   // đường băng — nét đậm nhất, đọc ra ngay
+        taxiway: { w: 1.05, c: 0xf2f0e8, z: 4 },
+        primary: { w: 1.05, c: 0xE2D6C0, z: 3 },
+        secondary: { w: 0.80, c: 0xfaf8f1, z: 2 },
+        tertiary: { w: 0.62, c: 0xf2efe6, z: 1 },
+        minor: { w: 0.42, c: 0xe9e6da, z: 0 },
+        cable: { w: 0.50, c: 0xe6dcef, z: 0 }
     };
-    const SEG_MAX = 1.0;                    // chia nhỏ tới ~38 m mỗi đoạn
 
     function ribbonFrom(features, styleOf, cube) {
-        //  Hai lượt cùng một phép chia: lượt đầu chỉ đếm để cấp mảng đúng cỡ.
-        const walk = emit => {
-            for (const f of features || []) {
-                const gm = f.geometry;
-                if (!gm || gm.type !== 'LineString' || gm.coordinates.length < 2) continue;
-                const st = styleOf(f);
-                let prev = null;
-                for (const [lon, lat] of gm.coordinates) {
-                    const [px, py] = lonLatToPx(lon, lat);
-                    if (prev) {
-                        const n = Math.max(1, Math.ceil(Math.hypot(px - prev[0], py - prev[1]) / SEG_MAX));
-                        for (let i = 0; i < n; i++) {
-                            const t0 = i / n, t1 = (i + 1) / n;
-                            const x0 = prev[0] + (px - prev[0]) * t0, y0 = prev[1] + (py - prev[1]) * t0;
-                            const x1 = prev[0] + (px - prev[0]) * t1, y1 = prev[1] + (py - prev[1]) * t1;
-                            if (Math.hypot(x1 - x0, y1 - y0) < 1e-6) continue;
-                            emit(x0, y0, x1, y1, st);
-                        }
-                    }
-                    prev = [px, py];
+        const LIFT = 0.04, RANK = 0.006, OUT = 0.02, half = cube / 2;
+        const pos = [], rgb = [], idx = [];
+        //  Nóc cột của ô (i, j) — đúng luật dựng khối; ô trống lấy mức một khối.
+        const topAt = (i, j) => Math.max(1, colTopCubes(i, j, cube)) * cube;
+        //  Sutherland–Hodgman với một nửa mặt phẳng song song trục: giữ phần có
+        //  toạ độ trục `a` ≤ v (less) hoặc ≥ v. Giao điểm được gán ĐÚNG bằng v để
+        //  lát nữa nhận ra cạnh nào của đa giác nằm trên mép ô.
+        const cut = (P, a, v, less) => {
+            const Q = [];
+            for (let k = 0, n = P.length; k < n; k += 2) {
+                const m = (k + 2) % n, c0 = P[k + a], c1 = P[m + a];
+                const in0 = less ? c0 <= v : c0 >= v, in1 = less ? c1 <= v : c1 >= v;
+                if (in0) Q.push(P[k], P[k + 1]);
+                if (in0 !== in1) {
+                    const o = P[k + 1 - a] + (P[m + 1 - a] - P[k + 1 - a]) * (v - c0) / (c1 - c0);
+                    if (a) Q.push(o, v); else Q.push(v, o);
                 }
             }
+            return Q;
         };
-        let nQ = 0;
-        walk(() => { nQ++; });
-        if (!nQ) return null;
-        const pos = new Float32Array(nQ * 12), rgb = new Uint8Array(nQ * 16);
-        const idx = nQ * 4 > 65535 ? new Uint32Array(nQ * 6) : new Uint16Array(nQ * 6);
-        //  Nhấc lên hơn một bậc thang để dải đường nổi hẳn trên mặt khối, không bị
-        //  chính bậc mình đang nằm cắt ngang.
-        const yAt = (x, y) => topOf(Math.max(0, eleAt(x, y)), cube, true) + cube + 0.34;
-        let q = 0;
-        walk((x0, y0, x1, y1, st) => {
-            let dx = x1 - x0, dz = y1 - y0;
-            const L = Math.hypot(dx, dz), hw = st.w / 2;
-            dx /= L; dz /= L;
-            const ex = dx * hw, ez = dz * hw;          // mũ hai đầu: chỗ gấp khúc không hở
-            const px = -dz * hw, pz = dx * hw;         // pháp tuyến trong mặt phẳng ngang
-            const ax = x0 - CX - ex, az = y0 - CZ - ez, bx = x1 - CX + ex, bz = y1 - CZ + ez;
-            const ya = yAt(x0, y0), yb = yAt(x1, y1);
-            const p = q * 12;
-            pos[p] = ax + px; pos[p + 1] = ya; pos[p + 2] = az + pz;
-            pos[p + 3] = ax - px; pos[p + 4] = ya; pos[p + 5] = az - pz;
-            pos[p + 6] = bx - px; pos[p + 7] = yb; pos[p + 8] = bz - pz;
-            pos[p + 9] = bx + px; pos[p + 10] = yb; pos[p + 11] = bz + pz;
+        const SIDES = [[0, 1, 1, 0], [0, -1, -1, 0], [1, 1, 0, 1], [1, -1, 0, -1]];   // trục, phía, di, dj
+        for (const f of features || []) {
+            const gm = f.geometry;
+            if (!gm || gm.type !== 'LineString' || gm.coordinates.length < 2) continue;
+            const st = styleOf(f), hw = st.w / 2, lift = LIFT + (st.z || 0) * RANK;
             const r = (st.c >> 16) & 255, g = (st.c >> 8) & 255, b = st.c & 255;
-            for (let v = 0, o = q * 16; v < 4; v++, o += 4) { rgb[o] = r; rgb[o + 1] = g; rgb[o + 2] = b; rgb[o + 3] = 255; }
-            //  Thứ tự NGƯỢC KIM ĐỒNG HỒ nhìn từ trên xuống để pháp tuyến hướng lên.
-            const i = q * 6, b0 = q * 4;
-            idx[i] = b0; idx[i + 1] = b0 + 2; idx[i + 2] = b0 + 1;
-            idx[i + 3] = b0; idx[i + 4] = b0 + 3; idx[i + 5] = b0 + 2;
-            q++;
-        });
+            const r2 = Math.round(r * 0.86), g2 = Math.round(g * 0.86), b2 = Math.round(b * 0.86);   // vách tối hơn mặt đường
+            let prev = null;
+            for (const [lon, lat] of gm.coordinates) {
+                const cur = lonLatToPx(lon, lat);
+                if (prev) {
+                    let dx = cur[0] - prev[0], dz = cur[1] - prev[1];
+                    const L = Math.hypot(dx, dz);
+                    if (L > 1e-6) {
+                        dx /= L; dz /= L;
+                        const ex = dx * hw, ez = dz * hw;          // mũ hai đầu: chỗ gấp khúc không hở
+                        const nx = -dz * hw, nz = dx * hw;         // pháp tuyến trong mặt phẳng ngang
+                        const ax = prev[0] - ex, az = prev[1] - ez, bx = cur[0] + ex, bz = cur[1] + ez;
+                        const quad = [ax + nx, az + nz, ax - nx, az - nz, bx - nx, bz - nz, bx + nx, bz + nz];
+                        const i0 = Math.round((Math.min(quad[0], quad[2], quad[4], quad[6])) / cube), i1 = Math.round((Math.max(quad[0], quad[2], quad[4], quad[6])) / cube);
+                        const j0 = Math.round((Math.min(quad[1], quad[3], quad[5], quad[7])) / cube), j1 = Math.round((Math.max(quad[1], quad[3], quad[5], quad[7])) / cube);
+                        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+                            const cx = i * cube, cz = j * cube;
+                            //  Ô cách tim đường quá nửa bề rộng + nửa đường chéo ô thì chắc chắn không chạm.
+                            if (Math.abs((cx - prev[0]) * dz - (cz - prev[1]) * dx) > hw + cube * 0.7072) continue;
+                            const P = cut(cut(cut(cut(quad, 0, cx + half, true), 0, cx - half, false), 1, cz + half, true), 1, cz - half, false);
+                            const n = P.length / 2;
+                            if (n < 3) continue;
+                            let area = 0;
+                            for (let k = 0; k < n; k++) { const m = (k + 1) % n; area += P[k * 2] * P[m * 2 + 1] - P[m * 2] * P[k * 2 + 1]; }
+                            if (Math.abs(area) < 2e-5) continue;
+                            const top = topAt(i, j), y = top + lift, base = pos.length / 3;
+                            for (let k = 0; k < n; k++) { pos.push(P[k * 2] - CX, y, P[k * 2 + 1] - CZ); rgb.push(r, g, b, 255); }
+                            for (let k = 1; k < n - 1; k++) idx.push(base, base + k, base + k + 1);
+                            /*  Vách nối xuống ô kề thấp hơn ĐÚNG MỘT BẬC, và chỉ khi đường CẮT NGANG
+                                mép ô đó (góc ≥ 30°) — tức đường thật sự leo bậc. Hai trường hợp để
+                                lộ sườn khối tự nhiên, không dựng vách:
+                                · mép ô chạy DỌC theo đường (mép đường lấn sang một ô cao hơn): vách
+                                  sẽ thành một bức tường màu đường kéo dài bên lề;
+                                · lệch từ hai bậc trở lên (đường vắt qua một mỏm đồi của DEM): vách
+                                  cao hai ba khối trông như tường bê-tông chắn ngang. */
+                            for (const [a, sg, di, dj] of SIDES) {
+                                if (Math.abs(a ? dz : dx) < 0.5) continue;
+                                const low = topAt(i + di, j + dj);
+                                if (low >= top - 1e-6 || top - low > cube * 1.5) continue;
+                                const v = (a ? cz : cx) + sg * half;
+                                let lo = Infinity, hi = -Infinity;
+                                for (let k = 0; k < n; k++) if (P[k * 2 + a] === v) { const o = P[k * 2 + 1 - a]; if (o < lo) lo = o; if (o > hi) hi = o; }
+                                if (hi - lo < 1e-4) continue;
+                                const w = v + sg * OUT, yl = low + lift, vb = pos.length / 3;
+                                if (a) pos.push(lo - CX, y, w - CZ, hi - CX, y, w - CZ, hi - CX, yl, w - CZ, lo - CX, yl, w - CZ);
+                                else pos.push(w - CX, y, lo - CZ, w - CX, y, hi - CZ, w - CX, yl, hi - CZ, w - CX, yl, lo - CZ);
+                                for (let k = 0; k < 4; k++) rgb.push(r2, g2, b2, 255);
+                                idx.push(vb, vb + 1, vb + 2, vb, vb + 2, vb + 3);
+                            }
+                        }
+                    }
+                }
+                prev = cur;
+            }
+        }
+        if (!idx.length) return null;
         const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        g.setAttribute('rgb', new THREE.BufferAttribute(rgb, 4, true));
-        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+        g.setAttribute('rgb', new THREE.BufferAttribute(new Uint8Array(rgb), 4, true));
+        g.setIndex(new THREE.BufferAttribute(pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
         return g;
     }
 
