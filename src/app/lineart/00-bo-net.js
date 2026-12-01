@@ -52,9 +52,14 @@
         };
         const K = {
             buf,
+            //  Hướng +x ("mặt tiền") của khung đặt ĐẦU TIÊN kể từ khi được gán null —
+            //  máy quay cận cảnh đứng về phía đó (xem spot trong danh-sach.js).
+            first: null,
             frame(x, y, z, yaw, s, sv) {
                 ox = x; oy = y; oz = z; cs = Math.cos(yaw || 0); sn = Math.sin(yaw || 0);
-                k = s || 1; kv = sv || k; return K;
+                k = s || 1; kv = sv || k;
+                if (K.first === null && (x || z)) K.first = yaw || 0;
+                return K;
             },
             //  Từ hệ cục bộ ra thế giới — để các bể nét động dùng chung khung.
             wx: (x, z) => ox + (x * cs - z * sn) * k,

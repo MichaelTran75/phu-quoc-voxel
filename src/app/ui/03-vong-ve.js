@@ -126,7 +126,7 @@
             angles();
             const tilted = _sph.phi > 0.15;
             const fit = flyView(_sph.theta, _sph.phi, 0);
-            if (!tilted) { homeZoom = fit.zoom; controls.minZoom = homeZoom * 0.55; controls.maxZoom = homeZoom * 60; }
+            if (!tilted) { homeZoom = fit.zoom; controls.minZoom = homeZoom * 0.55; controls.maxZoom = homeZoom * MAX_ZOOM; }
         }
         lastScale = '';
         gratZoom = 0;

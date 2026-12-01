@@ -457,6 +457,8 @@ button.lm {
     phóng gần ra là hiện lại). Dùng visibility chứ không dùng display —
     CSS2DRenderer tự ghi đè display mỗi khung hình. */
 .pin.cull .pin-card, .pin.cull .pin-stem, .shield.cull { visibility: hidden; }
+/*  Ghim đang chọn khi máy quay đã vào cận cảnh: thẻ nằm đè lên chính công trình. */
+.pin.near .pin-card, .pin.near .pin-stem { visibility: hidden; }
 
 /*  Vòng đánh dấu cột khối đang rê chuột. */
 .cursor-ring {

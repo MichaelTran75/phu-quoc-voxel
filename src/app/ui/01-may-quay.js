@@ -7,6 +7,12 @@
         ngang tiết kiệm nhất — thứ khan hiếm nhất trong khung Wix. */
     const HOME = { theta: 0, phi: 0.02 };
     const TILT = Math.PI * 0.30;
+    /*  Phóng tối đa 240× khung toàn đảo (trước là 60×): ở 60× một công trình cỡ ký
+        hiệu như Dinh Cậu chỉ rộng ~75 điểm ảnh, lớp nét mịn — lan can, rồng quấn
+        cột, đai thùng — vẽ ra mà không ai phóng tới được. 240× thì một khối 38 m
+        rộng ~80 điểm ảnh: vẫn còn thấy địa hình quanh công trình. */
+    const MAX_ZOOM = 240;
+    const CLOSE_PHI = 1.0, CLOSE_TURN = 0.5;      // cận cảnh: chếch 57° so với phương đứng, lệch 29° khỏi chính diện
     const DIST = 4000;
     const _sph = new THREE.Spherical();
     const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -38,16 +44,21 @@
         Chỉ ĐO: đặt tạm máy quay, đo, rồi trả nguyên trạng — để còn bay tới mượt. */
     const _m = new THREE.Matrix4(), _right = new THREE.Vector3(), _up = new THREE.Vector3();
     function fitView(theta, phi) {
+        return fitBox(theta, phi, -CX, CX, 0, BOX.topY, -CZ, CZ, 1.03, false);
+    }
+    /*  Khớp một hộp bất kỳ (khung toàn đảo, hay khung cận cảnh của một công trình).
+        `pad` là hệ số chừa lề; `deep` đặt tâm xoay vào đúng độ sâu của tâm hộp —
+        cần cho cận cảnh, để kéo xoay tiếp thì công trình quay tại chỗ. */
+    function fitBox(theta, phi, bx0, bx1, by0, by1, bz0, bz1, pad, deep) {
         const w = container.clientWidth || 1, h = container.clientHeight || 1;
         const keepP = camera.position.clone(), keepQ = camera.quaternion.clone(), keepT = controls.target.clone();
         place(theta, phi, _t.set(0, 0, 0));
         camera.updateMatrixWorld();
 
         const inv = _m.copy(camera.matrixWorld).invert();
-        const top = BOX.topY;
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
         for (let i = 0; i < 8; i++) {
-            _v.set(i & 1 ? CX : -CX, i & 2 ? top : 0, i & 4 ? CZ : -CZ).applyMatrix4(inv);
+            _v.set(i & 1 ? bx1 : bx0, i & 2 ? by1 : by0, i & 4 ? bz1 : bz0).applyMatrix4(inv);
             if (_v.x < x0) x0 = _v.x; if (_v.x > x1) x1 = _v.x;
             if (_v.y < y0) y0 = _v.y; if (_v.y > y1) y1 = _v.y;
         }
@@ -60,21 +71,22 @@
         const seen = el => { const s = getComputedStyle(el); return s.display !== 'none' ? el.getBoundingClientRect() : null; };
         const cr = container.getBoundingClientRect();
         const bl = seen($('.hud-tl')), br = seen($('.hud-tr')), bt = seen($('.tools')), bb = seen($('.hud-bc'));
-        const bs = seen($('.hud-bl'));
+        const bs = seen($('.hud-bl')), bd = seen($('#detail'));      // thẻ chi tiết: chỉ hiện khi đang chọn ghim
         //  Cụm đáy (thanh lớp + dòng số liệu) luôn chừa, cộng chỗ cho nhãn kinh độ ở mép nam.
         const gb0 = bb ? cr.bottom - bb.top + 22 : 62;
         const opts = [
             bl ? [{ l: bl.right - cr.left + 10 }, { t: bl.bottom - cr.top + 10 }] : [{}],
             br ? [{ r: cr.right - br.left + 10 }, { t: br.bottom - cr.top + 10 }] : [{}],
             bt ? [{ r: cr.right - bt.left + 10 }, { b: cr.bottom - bt.top + 10 }] : [{}],
-            bs ? [{ l: bs.right - cr.left + 10 }, { b: cr.bottom - bs.top + 22 }] : [{}]
+            bs ? [{ l: bs.right - cr.left + 10 }, { b: cr.bottom - bs.top + 22 }] : [{}],
+            bd ? [{ r: cr.right - bd.left + 10 }, { b: cr.bottom - bd.top + 10 }] : [{}]
         ];
         let zoom = 0, gl = 12, gr = 12, gt = 12, gb = gb0;
-        for (const a of opts[0]) for (const b of opts[1]) for (const c of opts[2]) for (const d of opts[3]) {
-            const L = Math.max(12, a.l || 0, d.l || 0), R = Math.max(12, b.r || 0, c.r || 0);
-            const T = Math.max(12, a.t || 0, b.t || 0), B = Math.max(gb0, c.b || 0, d.b || 0);
+        for (const a of opts[0]) for (const b of opts[1]) for (const c of opts[2]) for (const d of opts[3]) for (const e of opts[4]) {
+            const L = Math.max(12, a.l || 0, d.l || 0), R = Math.max(12, b.r || 0, c.r || 0, e.r || 0);
+            const T = Math.max(12, a.t || 0, b.t || 0), B = Math.max(gb0, c.b || 0, d.b || 0, e.b || 0);
             const uw = Math.max(140, w - L - R), uh = Math.max(140, h - T - B);
-            const z = Math.min(FRUSTUM * (w / h) * 2 * (uw / w) / (x1 - x0), FRUSTUM * 2 * (uh / h) / (y1 - y0)) / 1.03;
+            const z = Math.min(FRUSTUM * (w / h) * 2 * (uw / w) / (x1 - x0), FRUSTUM * 2 * (uh / h) / (y1 - y0)) / pad;
             if (z > zoom) { zoom = z; gl = L; gr = R; gt = T; gb = B; }
         }
         const perPx = (FRUSTUM / zoom * 2) / h;
@@ -83,6 +95,10 @@
         _up.setFromMatrixColumn(camera.matrixWorld, 1);
         const target = _right.clone().multiplyScalar((x0 + x1) / 2 - wantX)
             .add(_up.clone().multiplyScalar((y0 + y1) / 2 - wantY));
+        if (deep) {
+            _v.setFromMatrixColumn(camera.matrixWorld, 2);
+            target.add(_v.multiplyScalar(_v.dot(_t.set((bx0 + bx1) / 2, (by0 + by1) / 2, (bz0 + bz1) / 2))));
+        }
 
         camera.position.copy(keepP); camera.quaternion.copy(keepQ); controls.target.copy(keepT);
         camera.updateMatrixWorld();
@@ -114,7 +130,7 @@
         //  Giới hạn phóng theo khung toàn đảo: thu nhỏ quá thì đảo thành một chấm,
         //  phóng quá thì một khối 38 m chiếm cả màn hình.
         controls.minZoom = homeZoom * 0.55;
-        controls.maxZoom = homeZoom * 60;
+        controls.maxZoom = homeZoom * MAX_ZOOM;
         S.atHome = true;
         setTiltButtons(false);
     }
@@ -143,6 +159,29 @@
             camera.updateProjectionMatrix();
             camera.lookAt(controls.target);
         });
+    }
+
+    /*  CẬN CẢNH một công trình: bay tới góc chếch, đứng về phía mặt tiền (lệch đi
+        CLOSE_TURN để các nét song song không chồng lên nhau trong phép chiếu trực
+        giao), phóng vừa khít khung `F` đo lúc dựng (xem spot). Trả về mức phóng. */
+    function flyClose(F, ms) {
+        angles();
+        const th0 = _sph.theta, ph0 = _sph.phi;
+        const theta = F.yaw === null ? th0 : Math.PI / 2 - F.yaw + CLOSE_TURN, dth = shortest(theta - th0);
+        const fit = fitBox(theta, CLOSE_PHI, F.x - F.r, F.x + F.r, F.y0, F.y1, F.z - F.r, F.z + F.r, 1.25, true);
+        const z1 = Math.max(controls.minZoom, Math.min(controls.maxZoom, fit.zoom));
+        const t0 = controls.target.clone(), z0 = camera.zoom;
+        S.atHome = false;
+        tween(ms, k => {
+            controls.target.lerpVectors(t0, fit.target, k);
+            camera.zoom = z0 * Math.pow(z1 / z0, k);
+            camera.updateProjectionMatrix();
+            _sph.set(DIST, ph0 + (CLOSE_PHI - ph0) * k, th0 + dth * k);
+            camera.position.copy(controls.target).add(_v.setFromSpherical(_sph));
+            camera.lookAt(controls.target);
+        });
+        setTiltButtons(true);
+        return z1;
     }
 
     function toAngles(theta, phi, ms) {

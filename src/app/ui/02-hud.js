@@ -112,7 +112,7 @@
     const SRC_TXT = { osm: 'toạ độ đo từ OSM', approx: 'vị trí gần đúng', plan: 'theo quy hoạch' };
     const detail = $('#detail');
     function showDetail(it, el) {
-        if (S.focus && S.focus !== el) S.focus.querySelector('.pin-card').classList.remove('sel');
+        if (S.focus && S.focus !== el) hideDetail();
         S.focus = el;
         S.focusObj = pinOf(el);
         el.querySelector('.pin-card').classList.add('sel');
@@ -125,11 +125,19 @@
             + '<span class="src ' + it.src + '">' + (SRC_TXT[it.src] || it.src) + '</span>';
         detail.querySelector('button').addEventListener('click', hideDetail);
         detail.classList.add('on');
-        flyTo(px - CX, py - CZ, Math.max(camera.zoom, homeZoom * 4));
+        //  Bay tới cận cảnh công trình. Ghim không có công trình (hồ, vườn quốc gia
+        //  chỉ có trạm kiểm lâm…) thì dùng khung mặc định quanh điểm neo.
+        const gy = S.focusObj ? S.focusObj.position.y : 0;
+        const F = FOCUS[it.name] || { x: px - CX, z: py - CZ, y0: gy, y1: gy + 3, r: 12, yaw: null };
+        //  Tới gần thì thẻ ghim đang chọn tự ẩn (xem declutter) — nó nằm ngay trên
+        //  công trình, mà tên thì thẻ chi tiết đã ghi.
+        S.nearZoom = flyClose(F, 900) * 0.4;
         invalidate();
     }
     function hideDetail() {
-        if (S.focus) S.focus.querySelector('.pin-card').classList.remove('sel');
+        if (S.focus) { S.focus.querySelector('.pin-card').classList.remove('sel'); S.focus.classList.remove('near'); }
+        if (S.focusObj) S.focusObj.userData.near = false;
+        S.nearZoom = Infinity;
         S.focus = S.focusObj = null;
         detail.classList.remove('on');
         detail.innerHTML = '';
@@ -228,6 +236,11 @@
                 if (!card.offsetWidth) continue;
                 bx = o.userData.box = { w: card.offsetWidth, h: card.offsetHeight,
                     dy: el.classList.contains('pin') ? -(o.userData.stem + 6 + card.offsetHeight / 2) : 0 };
+            }
+            if (o === fo) {
+                const near = camera.zoom >= S.nearZoom;
+                if (o.userData.near !== near) { o.userData.near = near; el.classList.toggle('near', near); }
+                if (near) continue;                    // thẻ đã ẩn: không giữ chỗ
             }
             _p.setFromMatrixPosition(o.matrixWorld).applyMatrix4(_vp);
             if (_p.z < -1 || _p.z > 1) continue;      // ngoài khung — CSS2DRenderer đã giấu
