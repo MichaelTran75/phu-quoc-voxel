@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Dựng bản đồ voxel Phú Quốc từ mã nguồn src/ (nơi sửa mã).
 
-  src/page.html            khung trang (head, importmap, giao diện) với 6 chỗ trống
-                           @@CSS@@ @@DEM@@ @@LANDFORM@@ @@BATHY@@ @@ROADS@@ @@APP@@
+  src/page.html            khung trang (head, importmap, giao diện) với 7 chỗ trống
+                           @@CSS@@ @@DEM@@ @@LANDFORM@@ @@BATHY@@ @@COVER@@ @@ROADS@@ @@APP@@
   src/css/app.css          kiểu giao diện
   src/data/*.png           ảnh cao độ, địa mạo, độ sâu — PNG nguyên bản, build tự mã hoá base64
   src/data/roads.geojson   đường bộ, đường băng, cáp treo
+  src/data/cover.png       lớp phủ mặt nước · bãi cát, nướng từ OSM bằng tools/bake_cover.py
   src/app/manifest.txt     thứ tự ghép các mảnh mã src/app/**.js
   src/app/landmarks/       MỖI CÔNG TRÌNH LINE-ART MỘT TỆP; landmarks/danh-sach.js quyết định dựng
                            công trình nào. Ghim & thẻ thông tin nằm ở base/02-diem-moc.js.
@@ -55,7 +56,7 @@ app = '\n'.join(read('app/' + r) for r in parts)
 
 # ---- đổ vào khung trang: một lượt duy nhất, nội dung đã đổ không bị thay tiếp ----
 fills = {'CSS': read('css/app.css'), 'DEM': b64('data/dem.png'), 'LANDFORM': b64('data/landform.png'),
-         'BATHY': b64('data/bathy.png'), 'ROADS': read('data/roads.geojson'), 'APP': app}
+         'BATHY': b64('data/bathy.png'), 'COVER': b64('data/cover.png'), 'ROADS': read('data/roads.geojson'), 'APP': app}
 page = (SRC / 'page.html').read_text(encoding='utf-8')
 for k in fills:
     if page.count('@@' + k + '@@') != 1: die('page.html phải có đúng một chỗ trống @@' + k + '@@')

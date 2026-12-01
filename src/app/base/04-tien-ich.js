@@ -59,7 +59,10 @@ const LF_TINT = [
     ['#8fb6ac', 0.20],   // 6 Chân dốc
     ['#5f9ebd', 0.44],   // 7 Lòng trũng
     ['#3f7fa0', 0.62],   // 8 Thung lũng
-    ['#295a75', 0.74]    // 9 Hố trũng
+    ['#295a75', 0.74],   // 9 Hố trũng
+    //  Lớp phủ (COVER): tô gần hết, chỉ để cao độ lọt qua một chút cho còn thấy bậc.
+    ['#8fc6e6', 0.94],   // 10 Mặt nước — cùng tông với mặt biển, sáng hơn hẳn màu lòng trũng
+    ['#f0e2b8', 0.92]    // 11 Bãi cát
 ];
 
 const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];

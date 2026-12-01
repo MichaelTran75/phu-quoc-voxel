@@ -23,10 +23,14 @@ python3 build.py --check   # dựng + kiểm tra cú pháp JS bằng node
 | Bộ nét dùng chung (hộp, mái cong, tháp đèn, đặt cạnh đường…) | `src/app/lineart/` |
 | Giao diện, kiểu chữ | `src/page.html`, `src/css/app.css` |
 | Ảnh cao độ, địa mạo, độ sâu, GeoJSON đường | `src/data/` |
+| Sông, hồ, bãi cát (lớp phủ từ OSM) | `src/data/osm/cover.json`, rồi `python3 tools/bake_cover.py` ra `src/data/cover.png` |
+| Khung cận cảnh khi bấm ghim | đo tự động lúc dựng (`spot` trong `landmarks/danh-sach.js`), bay bằng `flyClose` trong `ui/01-may-quay.js` |
 
 Thêm một công trình: tạo tệp trong `src/app/landmarks/…`, ghi tên tệp vào `src/app/manifest.txt` (trước `landmarks/danh-sach.js`), gọi hàm của nó trong `danh-sach.js`, thêm ghim vào `base/02-diem-moc.js`, rồi `python3 build.py`.
 
 Các tệp từ `scene/00-khoi-dong.js` tới `scene/99-chay.js` là thân của một hàm `build()` duy nhất, dùng chung biến của hàm đó — chúng là mảnh văn bản được ghép lại, không phải mô-đun độc lập.
+
+Đường, sông hồ, bãi biển và vị trí công trình lấy từ OpenStreetMap (© OpenStreetMap contributors, ODbL).
 
 ## Ghi chú Safari
 

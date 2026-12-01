@@ -16,6 +16,13 @@ const LANDFORM_LEGEND = [
                 ['#a9c3ca', 'Chân dốc', '2,6%'], ['#7fa9bd', 'Lòng trũng', '10,1%'],
                 ['#4f88a3', 'Thung lũng', '4,1%'], ['#35637a', 'Hố trũng', '0,1%']
             ];
+/*  LỚP PHỦ đè lên địa mạo: mặt nước (sông, suối, hồ) và bãi cát, nướng từ
+    OpenStreetMap thành ảnh `dat-cover` (tools/bake_cover.py — luật nướng và số
+    liệu ở đó). Mang chỉ số nhóm nối tiếp sau 10 dạng địa mạo: 10, 11. Tỉ lệ là
+    phần ô đất bị phủ; các ô này vốn thuộc một dạng địa mạo, nên cộng cả bảng sẽ
+    quá 100 % khoảng 1,5 điểm. */
+const COVER = [['Mặt nước', '1,1%'], ['Bãi cát', '0,5%']];
+const clsName = c => c < LANDFORM_LEGEND.length ? LANDFORM_LEGEND[c][1] : (COVER[c - LANDFORM_LEGEND.length] || [''])[0];
 
 const FERRY_ROUTES = {
                 type: 'FeatureCollection',

@@ -246,6 +246,8 @@ button.lm {
     text-align: left;
 }
 
+/*  Hàng đầu của lớp phủ (mặt nước, bãi cát): tách khỏi 10 dạng địa mạo bằng một vạch mảnh. */
+.lm.sep { margin-top: 5px; box-shadow: 0 -3px 0 -2px var(--line-2); }
 .lm:hover { background: rgba(120, 108, 76, .14); }
 .lm.on { background: var(--acc); color: var(--acc-t); }
 .lm.on small, .lm.on .ic { color: #e7f0dc; }

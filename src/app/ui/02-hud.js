@@ -41,6 +41,16 @@
         row.addEventListener('click', () => selectLandform(S.sel === i ? -1 : i));
         legendBox.appendChild(row);
     });
+    //  Lớp phủ nối tiếp ngay sau: thứ tự hàng PHẢI trùng chỉ số nhóm (selectLandform dò theo vị trí).
+    COVER.forEach(([name, pct], j) => {
+        const i = LANDFORM_LEGEND.length + j, row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'lm' + (j ? '' : ' sep');
+        row.setAttribute('aria-pressed', 'false');
+        row.innerHTML = '<i style="background:' + legendSwatch(i) + '"></i><b>' + name + '</b><em>' + pct + '</em>';
+        row.addEventListener('click', () => selectLandform(S.sel === i ? -1 : i));
+        legendBox.appendChild(row);
+    });
     $('#nLegend').textContent = LANDFORM_LEGEND.length;
 
     // 7b · điểm xem
@@ -303,8 +313,8 @@
             ring.position.set(px - CX, hit.top, py - CZ);
             if (key !== lastPick) {
                 const c = clsAt(px, py), e = Math.max(0, Math.round(eleLerp(px, py)));
-                html = '<i style="background:' + (c < LANDFORM_LEGEND.length ? legendSwatch(c) : '#ccc') + '"></i>'
-                    + '<b>' + nf(e) + ' m</b>' + (c < LANDFORM_LEGEND.length ? ' · ' + LANDFORM_LEGEND[c][1] : '')
+                html = '<i style="background:' + (clsName(c) ? legendSwatch(c) : '#ccc') + '"></i>'
+                    + '<b>' + nf(e) + ' m</b>' + (clsName(c) ? ' · ' + clsName(c) : '')
                     + ' · ' + fmtLL(pxToLat(py), pxToLon(px));
             }
         } else {

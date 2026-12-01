@@ -156,6 +156,19 @@ async function decodeSources() {
     //  Hai lượt: lượt sau dọn nốt những ô trở thành đơn độc sau lượt trước.
     despeckle(W, H, 2);
 
+    //  Lớp phủ mặt nước · bãi cát: đè lên SAU khi lọc đốm — sông suối chỉ rộng một
+    //  ô, lọc đốm sẽ xoá sạch. Ảnh bảng màu, mỗi byte là 0 / 1 nước / 2 cát.
+    im = await readPNG(takeBlock('dat-cover'));
+    if (im.w !== W || im.h !== H || im.bpp !== 1) throw new Error('ảnh lớp phủ sai khuôn');
+    for (let y = 0; y < H; y++) {
+        const o = y * W, p = y * (im.stride + 1) + 1;
+        for (let x = 0; x < W; x++) {
+            const v = im.raw[p + x];
+            if (v && v <= COVER.length && cls[o + x] !== CLS_NONE) cls[o + x] = LANDFORM_LEGEND.length - 1 + v;
+        }
+    }
+    im = null;
+
     //  Độ sâu: một byte mỗi ô, ảnh xám nên chỉ cần kênh đỏ.
     const BW = PQBATHY.w, BH = PQBATHY.h;
     im = await readPNG(takeBlock('dat-bathy'));
