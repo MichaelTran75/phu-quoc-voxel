@@ -413,6 +413,17 @@ button.lm {
     border-top: 0;
 }
 
+/*  Ghi nguồn dữ liệu (đường, sông hồ, bãi cát, vị trí công trình) — giấy phép
+    ODbL yêu cầu hiện ngay trên bản đồ, không chỉ trong README. */
+#credit {
+    font: 500 9.5px/1 'Inter', system-ui, sans-serif;
+    color: var(--mut);
+    text-decoration: none;
+    text-shadow: 0 1px 2px rgba(226, 214, 192, .85);
+    pointer-events: auto;
+}
+#credit:hover { color: var(--ink); text-decoration: underline; }
+
 /* ── Ghim CSS2D ──────────────────────────────────────────────────────────
    Thẻ neo là hộp 0×0 đặt đúng toạ độ (CSS2DRenderer canh tâm phần tử vào
    điểm neo); cả cụm dựng lên trên nhờ .pin-stack{bottom:0}. */
@@ -867,6 +878,7 @@ button.lm {
         <!-- ── Đáy trái: thước tỉ lệ ────────────────────────────────────────── -->
         <div class="hud hud-bl">
             <div id="scale" aria-hidden="true"><span></span><i></i></div>
+            <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
         </div>
 
         <!-- ── Đáy phải: thẻ chi tiết + thanh công cụ bản đồ ──────────────── -->
@@ -1649,8 +1661,11 @@ function despeckle(W, H, passes) {
     }
 }
 
-const eleAt = (x, y) => elev[Math.max(0, Math.min(PQDEM.h - 1, y | 0)) * PQDEM.w
-    + Math.max(0, Math.min(PQDEM.w - 1, x | 0))];
+/*  Ô GẦN NHẤT, không phải cắt phần thập phân: cột khối của pixel k có tâm đúng
+    tại toạ độ k và phủ [k − 0,5; k + 0,5]. Cắt (`x | 0`) thì nửa sau của mỗi ô
+    đọc nhầm cao độ ô bên trái/trên — chân nét vẽ hở hoặc chìm một bậc ở sườn dốc. */
+const eleAt = (x, y) => elev[Math.max(0, Math.min(PQDEM.h - 1, Math.round(y))) * PQDEM.w
+    + Math.max(0, Math.min(PQDEM.w - 1, Math.round(x)))];
 
 /*  Cao độ nội suy song tuyến — cần khi cạnh khối NHỎ HƠN một pixel DEM, tức lúc
     lưới khối mịn hơn chính dữ liệu gốc. Ở toạ độ nguyên, phép này trả về đúng
@@ -2675,7 +2690,9 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
         roads = ferries = null;
         const data = JSON.parse(takeBlock('dat-roads'));
 
-        const gr = ribbonFrom(data.features, f => ROAD_STYLE[f.properties && f.properties.c] || ROAD_STYLE.minor, cube);
+        //  Tuyến cáp treo KHÔNG trải thành dải trên mặt đất/mặt biển: cáp thật treo
+        //  trên trụ, và mô hình nét vẽ (cap-treo.js) đã dựng trụ + dây võng + cabin.
+        const gr = ribbonFrom(data.features.filter(f => !(f.properties && f.properties.c === 'cable')), f => ROAD_STYLE[f.properties && f.properties.c] || ROAD_STYLE.minor, cube);
         if (gr) {
             //  Không tô sáng: đường phải trắng đúng màu trắng ở mọi sườn dốc. Viết
             //  thẳng mảnh điểm ảnh từ thuộc tính màu — vật liệu không còn đòi pháp
@@ -3059,7 +3076,9 @@ async function build(THREE, TSL, OrbitControls, CSS2DRenderer, CSS2DObject) {
     const PLANE_LIGHTS = SHP_PLANE.length / 6 - 3;
 
     /* ── địa hình quanh công trình ── */
-    const groundY = (px, py) => topOf(Math.max(0, eleAt(px, py)), S.step, true);
+    //  Nóc cột khối chứa điểm (px, py) — hỏi thẳng luật dựng khối, nên chân nét vẽ
+    //  luôn trùng mặt khối đang hiển thị ở mọi cỡ lưới. Chỗ không có cột: một khối.
+    const groundY = (px, py) => Math.max(1, colTopCubes(Math.round(px / S.step), Math.round(py / S.step), S.step)) * S.step;
     //  Nóc cao nhất trong bán kính r (pixel DEM): đặt móng lên đó để công trình
     //  không cắm xuống bậc khối cao hơn bên cạnh.
     function footY(px, py, r) {

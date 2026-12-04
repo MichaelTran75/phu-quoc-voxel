@@ -147,7 +147,9 @@
         roads = ferries = null;
         const data = JSON.parse(takeBlock('dat-roads'));
 
-        const gr = ribbonFrom(data.features, f => ROAD_STYLE[f.properties && f.properties.c] || ROAD_STYLE.minor, cube);
+        //  Tuyến cáp treo KHÔNG trải thành dải trên mặt đất/mặt biển: cáp thật treo
+        //  trên trụ, và mô hình nét vẽ (cap-treo.js) đã dựng trụ + dây võng + cabin.
+        const gr = ribbonFrom(data.features.filter(f => !(f.properties && f.properties.c === 'cable')), f => ROAD_STYLE[f.properties && f.properties.c] || ROAD_STYLE.minor, cube);
         if (gr) {
             //  Không tô sáng: đường phải trắng đúng màu trắng ở mọi sườn dốc. Viết
             //  thẳng mảnh điểm ảnh từ thuộc tính màu — vật liệu không còn đòi pháp

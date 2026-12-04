@@ -1,5 +1,7 @@
     /* ── địa hình quanh công trình ── */
-    const groundY = (px, py) => topOf(Math.max(0, eleAt(px, py)), S.step, true);
+    //  Nóc cột khối chứa điểm (px, py) — hỏi thẳng luật dựng khối, nên chân nét vẽ
+    //  luôn trùng mặt khối đang hiển thị ở mọi cỡ lưới. Chỗ không có cột: một khối.
+    const groundY = (px, py) => Math.max(1, colTopCubes(Math.round(px / S.step), Math.round(py / S.step), S.step)) * S.step;
     //  Nóc cao nhất trong bán kính r (pixel DEM): đặt móng lên đó để công trình
     //  không cắm xuống bậc khối cao hơn bên cạnh.
     function footY(px, py, r) {

@@ -269,8 +269,11 @@ function despeckle(W, H, passes) {
     }
 }
 
-const eleAt = (x, y) => elev[Math.max(0, Math.min(PQDEM.h - 1, y | 0)) * PQDEM.w
-    + Math.max(0, Math.min(PQDEM.w - 1, x | 0))];
+/*  Ô GẦN NHẤT, không phải cắt phần thập phân: cột khối của pixel k có tâm đúng
+    tại toạ độ k và phủ [k − 0,5; k + 0,5]. Cắt (`x | 0`) thì nửa sau của mỗi ô
+    đọc nhầm cao độ ô bên trái/trên — chân nét vẽ hở hoặc chìm một bậc ở sườn dốc. */
+const eleAt = (x, y) => elev[Math.max(0, Math.min(PQDEM.h - 1, Math.round(y))) * PQDEM.w
+    + Math.max(0, Math.min(PQDEM.w - 1, Math.round(x)))];
 
 /*  Cao độ nội suy song tuyến — cần khi cạnh khối NHỎ HƠN một pixel DEM, tức lúc
     lưới khối mịn hơn chính dữ liệu gốc. Ở toạ độ nguyên, phép này trả về đúng
