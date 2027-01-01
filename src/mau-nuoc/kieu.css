@@ -1,0 +1,26 @@
+/* ── BẢN MÀU NƯỚC & BÚT CHÌ ── phần kiểu riêng, nối sau app.css. */
+:root {
+    --card-h: #e6dac0; --line: rgba(64, 60, 66, .30); --line-2: rgba(64, 60, 66, .48);
+    /*  Chữ phụ và nút đang bật đậm hơn bản gốc: đạt tương phản ≥ 4,5 trên nền #E2D6C0. */
+    --faint: #635e49; --mut: #5a5542; --acc: #5d7647; --acc-d: #4a6038; --acc-t: #fbf6ea;
+    --hand: 14px 5px 12px 6px / 6px 13px 5px 12px;
+}
+.card, .btn, .pin-card { border-radius: var(--hand); }
+/*  Vĩ độ viết dọc khung. CSS2DRenderer giữ transform của thẻ ngoài nên xoay ở thẻ trong. */
+.grat span { display: block; }
+.grat.w span { writing-mode: vertical-rl; transform: rotate(180deg); }
+/*  Dòng nhắc nằm thẳng trên bản đồ: viền màu giấy để khỏi chìm vào đất và đường. */
+#readout { text-shadow: 0 0 2px #E2D6C0, 0 0 3px #E2D6C0, 0 0 5px #E2D6C0; }
+/* ── Ảnh bìa (bia.js) ── tờ bản đồ nằm đúng chỗ bản đồ thật sẽ hiện; `chup`: khung chụp lúc nghỉ. */
+#bia { position: absolute; inset: 0; z-index: 3; background: #E2D6C0; cursor: pointer; transition: opacity .4s; }
+#bia img { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 100%; height: calc(100% - 96px); object-fit: contain; }
+#bia.chup img { top: 0; height: 100%; object-fit: cover; }
+#bia button { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 8px 18px; font: inherit; font-size: 13px;
+    color: var(--acc-t); background: var(--acc); border: 0; border-radius: var(--hand); cursor: pointer; animation: bia-nut .3s 1.2s backwards; }
+@keyframes bia-nut { from { opacity: 0; } }
+#bia.nap, #bia.mo { cursor: default; }
+#bia.nap button { display: none; }
+#bia.mo { opacity: 0; pointer-events: none; }
+.cho .hud { visibility: hidden !important; }
+.cho #loading { background: none; justify-content: flex-end; padding-bottom: 24px; }
+.cho #loadTxt { background: #E2D6C0; padding: 3px 10px; border-radius: var(--hand); }

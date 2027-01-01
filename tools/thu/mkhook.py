@@ -1,0 +1,7 @@
+"""Chèn móc thử window.__T vào một bản dựng: python3 mkhook.py <built.html> <out.html>"""
+import sys
+HOOK = "    window.__T = { THREE, renderer, scene, camera, controls, S, U, ART, FOCUS, get pins(){ return pins; },\n        look: (lon, lat, zm, phi, th) => { const [px, py] = lonLatToPx(lon, lat); tweens = []; controls.target.set(px - CX, 0, py - CZ); _sph.set(DIST, phi, th); camera.position.copy(controls.target).add(_v.setFromSpherical(_sph)); camera.lookAt(controls.target); controls.maxZoom = Math.max(controls.maxZoom, homeZoom * zm); camera.zoom = homeZoom * zm; camera.updateProjectionMatrix(); invalidate(); },\n        home: () => { tweens = []; goHome(0); invalidate(); return homeZoom; },\n        layers: (on) => { for (const k of ['hatang', 'dulich', 'giaothong']) if (S.show[k] !== on) document.querySelectorAll('.hud-bc .btn')[['hatang', 'dulich', 'giaothong'].indexOf(k)].click(); },\n        focus: (name) => { const it = INFRA.find(i => i.name === name); if (!it) return 'no pin'; openPlace(it); return JSON.stringify(FOCUS[name] || null); },\n        names: () => INFRA.map(i => i.name), zoomRel: () => camera.zoom / homeZoom, tw: () => tweens.length,\n        ev: s => eval(s), backend: () => renderer.backend.isWebGLBackend ? 'webgl2' : 'webgpu' };\n"
+MARK = '    /* ── chạy ───'
+s = open(sys.argv[1], encoding='utf8').read()
+assert s.count(MARK) == 1
+open(sys.argv[2], 'w', encoding='utf8').write(s.replace(MARK, HOOK + MARK))

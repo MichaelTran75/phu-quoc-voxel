@@ -1,0 +1,111 @@
+# Thứ tự ghép mã — build.py nối các tệp dưới đây bằng một dấu xuống dòng, đúng thứ tự.
+# Từ scene/00-khoi-dong.js tới scene/99-chay.js là THÂN của hàm build(): mọi tệp ở giữa
+# (cảnh, nét vẽ, công trình, giao diện) dùng chung biến của hàm đó — scene, renderer,
+# S, groundY, lineKit… — nên không phải mô-đun riêng, chỉ là mảnh văn bản ghép lại.
+
+# 1–4 bis · dữ liệu & tiện ích dùng chung (ngoài build)
+base/01-du-lieu.js            # khung DEM, chú giải địa mạo, tuyến tàu
+base/02-diem-moc.js           # GHIM & THẺ THÔNG TIN mọi điểm mốc (INFRA) + biển số đường
+base/03-khoi-du-lieu.js       # đọc khối dữ liệu nhúng, thông số đáy biển
+base/04-tien-ich.js           # màu, dải cao độ, toạ độ lon/lat ↔ pixel
+base/05-giai-ma.js            # giải mã PNG cao độ / địa mạo / độ sâu
+base/06-voxel.js              # hình học & vật liệu khối
+base/07-chieu-sang.js         # chiếu sáng nướng sẵn
+
+# 5 · khởi động & dựng cảnh (mở hàm build)
+scene/00-khoi-dong.js
+scene/01-trang-thai.js
+scene/02-voxel.js
+scene/03-day-bien.js
+scene/04-mat-bien.js
+scene/05-duong-pha.js
+
+# 5c bis · bộ nét line-art dùng chung
+lineart/00-bo-net.js          # lineKit (hộp, mái, cung…), bể nét động, bút
+lineart/05-kien-truc.js       # cột, ô cửa, lan can, bậc thang, khối tiện, đá
+lineart/06-bong-do.js         # bóng đổ công trình, cắt theo ô khối
+lineart/01-hinh-mau.js        # hình mẫu tàu thuyền, máy bay
+lineart/02-dia-hinh.js        # mặt đất, hướng ra biển, đặt cạnh đường
+
+# công trình — MỖI CÔNG TRÌNH MỘT TỆP
+landmarks/du-lich/mat-bang.js
+landmarks/du-lich/vinwonders.js
+landmarks/du-lich/aquatopia.js
+landmarks/du-lich/cau-hon.js
+landmarks/du-lich/apec.js
+landmarks/du-lich/dai-lo-apec.js   # Đại lộ APEC và dãy khách sạn Bãi Đất Đỏ
+landmarks/du-lich/nghi-duong.js
+landmarks/du-lich/lang-chai.js
+landmarks/du-lich/grand-world.js
+landmarks/du-lich/safari.js
+landmarks/du-lich/nha-tu.js
+landmarks/du-lich/vuon-quoc-gia.js
+landmarks/du-lich/suoi-tranh.js
+landmarks/du-lich/tien-son-dinh.js
+landmarks/du-lich/bao-tang.js
+lineart/03-thap-den.js        # tháp đèn biển — dùng chung cho Dinh Cậu & hải đăng
+landmarks/du-lich/dinh-cau.js
+landmarks/du-lich/ho-quoc.js
+landmarks/du-lich/cho-dem.js
+landmarks/du-lich/nuoc-mam.js
+landmarks/du-lich/vuon-tieu.js
+landmarks/du-lich/golf.js
+landmarks/du-lich/sung-hung.js
+landmarks/du-lich/cao-dai.js
+landmarks/du-lich/nguyen-trung-truc.js
+landmarks/du-lich/sunset-town.js
+landmarks/du-lich/jw-marriott.js
+landmarks/du-lich/thuy-cung.js
+landmarks/du-lich/corona.js
+landmarks/du-lich/intercontinental.js
+landmarks/du-lich/nha-tho-an-thoi.js
+landmarks/du-lich/nha-tho-duong-dong.js
+landmarks/du-lich/doi-sim.js
+landmarks/du-lich/den-liet-si.js
+landmarks/du-lich/quang-truong-ho-chi-minh.js
+landmarks/du-lich/den-gia-long.js
+landmarks/du-lich/cho-duong-dong.js
+landmarks/du-lich/mat-dai-bang.js
+landmarks/du-lich/dinh-ba.js
+landmarks/du-lich/dinh-than.js
+landmarks/du-lich/sung-duc.js
+landmarks/du-lich/teddy.js
+landmarks/du-lich/tinh-hoa-viet-nam.js
+landmarks/du-lich/dao-nho.js
+landmarks/du-lich/bai-bien.js        # khung bãi biển theo mép bờ, dùng chung cho ba bãi dưới
+landmarks/du-lich/bai-khem.js
+landmarks/du-lich/rach-tram.js
+landmarks/du-lich/ong-lang.js
+landmarks/du-lich/kien-van.js
+landmarks/du-lich/da-ban.js
+landmarks/du-lich/nui-chua.js
+landmarks/giao-thong/san-bay.js      # nhà ga T1, đường băng, máy bay bay; hệ toạ độ sân bay
+landmarks/giao-thong/nha-ga-t2.js
+landmarks/giao-thong/nha-ga-vip.js
+landmarks/giao-thong/tau-dien.js
+landmarks/giao-thong/cang.js
+landmarks/giao-thong/cap-treo.js
+landmarks/giao-thong/tuyen-tau.js   # tuyến tàu nét đứt của các cảng + tàu chạy trên tuyến
+landmarks/giao-thong/hai-dang.js
+landmarks/ha-tang/dap-tram-bom.js
+landmarks/ha-tang/nha-may-nuoc.js
+landmarks/ha-tang/ho-quy-hoach.js
+landmarks/ha-tang/nha-may-rac.js
+landmarks/ha-tang/tram-dien.js
+landmarks/ha-tang/benh-vien.js
+landmarks/ha-tang/trung-tam-hanh-chinh.js
+landmarks/sinh-hoat/thuyen.js
+landmarks/sinh-hoat/ngoai-khoi.js
+landmarks/sinh-hoat/ca-voi.js
+landmarks/sinh-hoat/chim.js
+lineart/04-tien-ich.js        # dò đất, số ngẫu nhiên có hạt, gói nét thành hình học
+landmarks/vung-re.js
+landmarks/danh-sach.js        # DANH SÁCH công trình được dựng, theo lớp
+
+# 5d–8 · ghim, điều phối, máy quay, giao diện, vòng vẽ (đóng hàm build)
+scene/06-ghim.js
+scene/07-dieu-phoi.js
+ui/01-may-quay.js
+ui/02-hud.js
+ui/03-vong-ve.js
+scene/99-chay.js
